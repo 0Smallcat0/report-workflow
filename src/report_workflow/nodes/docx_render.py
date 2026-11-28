@@ -677,11 +677,121 @@ def _reference_doc_body_carryover(path: Path) -> str:
         lines = [
             " ".join(paragraph.text.split())
             for paragraph in Document(str(path)).paragraphs
-            if paragraph.text.strip()
+            if paragraph.text.strip() and not _is_style_sample(paragraph)
         ]
     except Exception:
         return ""
     return "; ".join(lines[:3])
+
+
+def _is_style_sample(paragraph) -> bool:
+    """Whether a template paragraph only names its own style.
+
+    pandoc's reference.docx — and every template made by editing it — has a
+    body of style samples: 「Title」 in Title, 「Heading 1」 in Heading 1,
+    「Body Text. Body Text Char. …」. They were reported as the template's own
+    content that the report would lose (「Title; Subtitle; Author」, 37-23),
+    which sent the author looking for a cover that never existed.
+    """
+    def squash(text: str) -> str:
+        return re.sub(r"[\s.]", "", str(text or "")).casefold()
+
+    name = squash(getattr(paragraph.style, "name", ""))
+    return bool(name) and squash(paragraph.text).startswith(name)
+
+
+#: docProps/app.xml statistics pandoc copies from the reference document. They
+#: describe the template (pandoc's own is 83 words, 6 minutes of editing), not
+#: the report; Word recomputes them on the next save.
+_STALE_APP_STATS = (
+    "TotalTime", "Pages", "Words", "Characters", "CharactersWithSpaces",
+    "Lines", "Paragraphs", "AppVersion",
+)
+
+
+def _normalize_doc_properties(docx_path: str, title: str = "", creator: str = "") -> None:
+    """Make docProps describe the rendered report instead of its template.
+
+    37-23 and 37-05 both shipped TotalTime 6, Words 83 and 「Microsoft Word
+    12.0.0」 from pandoc's reference document, with an empty title and author,
+    and both fixed them by hand. The template's figures are dropped (Word fills
+    in real ones when the document is next saved), the application is named
+    for what wrote the file, and an empty title or author is filled from the
+    front matter. A value already present is left as it is.
+    """
+    if not Path(docx_path).exists():
+        return
+    title = " ".join(str(title or "").split())
+    creator = " ".join(str(creator or "").split())
+    tmp = Path(str(docx_path) + ".props.tmp")
+    with zipfile.ZipFile(docx_path) as source, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as out:
+        for item in source.infolist():
+            data = source.read(item.filename)
+            if item.filename == "docProps/app.xml":
+                root = etree.fromstring(data)
+                for child in list(root):
+                    local = etree.QName(child).localname
+                    if local in _STALE_APP_STATS:
+                        root.remove(child)
+                    elif local == "Application":
+                        child.text = "report-workflow"
+                data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+            elif item.filename == "docProps/core.xml":
+                root = etree.fromstring(data)
+                dc = "http://purl.org/dc/elements/1.1/"
+                for local, value in (("title", title), ("creator", creator)):
+                    if not value:
+                        continue
+                    node = root.find(f"{{{dc}}}{local}")
+                    if node is None:
+                        node = etree.SubElement(root, f"{{{dc}}}{local}")
+                    # python-docx's own default core part says "Title" and
+                    # "Author"; those are as empty as a blank element.
+                    if (node.text or "").strip() in {"", "Title", "Author"}:
+                        node.text = value
+                data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+            out.writestr(item, data)
+    tmp.replace(docx_path)
+
+
+def _style_front_matter_bylines(docx_path: str, front_matter: dict) -> bool:
+    """Give the author and affiliation lines under the title the Author style.
+
+    They were rendered as ordinary body paragraphs, so a course report's
+    「機械系 E14122313 蔡知均」 sat indented and left-aligned under a centred
+    title in First Paragraph style, and was centred by hand after publish
+    (37-23). Only paragraphs between the title and the first heading that
+    read exactly an author or affiliation line are restyled, and only when the
+    document has an Author style.
+    """
+    lines = {
+        " ".join(str(front_matter.get(key) or "").split())
+        for key in ("author_block", "affiliation_block")
+    } - {""}
+    if not lines:
+        return False
+    try:
+        doc = Document(docx_path)
+        style = doc.styles["Author"]
+    except (KeyError, Exception):
+        return False
+    changed = False
+    after_title = False
+    for paragraph in doc.paragraphs:
+        name = paragraph.style.name if paragraph.style is not None else ""
+        if name == "Title":
+            after_title = True
+            continue
+        if not after_title:
+            continue
+        if name.startswith("Heading"):
+            break
+        if " ".join(paragraph.text.split()) in lines:
+            paragraph.style = style
+            changed = True
+    if changed:
+        doc.save(docx_path)
+    return changed
 
 
 def _resolve_reference_doc(spec: dict) -> Path:
@@ -2242,10 +2352,13 @@ def run_docx_render(state: ReportState) -> ReportState:
         cjk_font = str(state.spec.get("cjk_font") or "").strip()
         if cjk_font:
             _apply_cjk_font(str(final_docx_path), cjk_font)
+        front_matter = state.plan.get("front_matter") or {}
         if has_front_matter:
-            _style_front_matter_title(
-                str(final_docx_path), (state.plan.get("front_matter") or {}).get("title", "")
-            )
+            _style_front_matter_title(str(final_docx_path), front_matter.get("title", ""))
+            _style_front_matter_bylines(str(final_docx_path), front_matter)
+        _normalize_doc_properties(
+            str(final_docx_path), front_matter.get("title", ""), front_matter.get("author_block", "")
+        )
     if record_md.strip():
         record_path = _render_calculation_record(
             record_md, run_dir, _resolve_reference_doc(state.spec) if used_pandoc else None, used_pandoc

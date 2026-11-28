@@ -147,5 +147,108 @@ class SecondStartReportNamesTheFirstRun(unittest.TestCase):
             self.assertIn(first["job_id"], second["message"])
 
 
+def _template_doc_with_front_matter(tmpdir, title, byline):
+    """A DOCX built on the shipped template: Title, a byline, a heading, body."""
+    from pathlib import Path
+
+    from docx import Document
+
+    from report_workflow.nodes.docx_render import _REFERENCE_DOC
+
+    doc = Document(str(_REFERENCE_DOC))
+    body = doc.element.body
+    for paragraph in list(doc.paragraphs):
+        body.remove(paragraph._element)
+    doc.add_paragraph(title, style="Title")
+    doc.add_paragraph(byline, style="First Paragraph")
+    doc.add_paragraph("一、前言", style="Heading 1")
+    doc.add_paragraph(byline, style="First Paragraph")
+    path = Path(tmpdir) / "final.docx"
+    doc.save(str(path))
+    return path
+
+
+class RenderedDocxCarriesNoTemplateLeftovers(unittest.TestCase):
+    """37-23 and 37-05: what a published DOCX inherited from the template.
+
+    docProps/app.xml was the template's own — TotalTime 6, Words 83,
+    「Microsoft Word 12.0.0」 — so Windows showed six minutes of editing and 83
+    words for a five-page report; core.xml had an empty title and author; the
+    byline under the title was styled as body text (indented, left-aligned).
+    All three were fixed by hand after publish.
+    """
+
+    def test_doc_properties_describe_this_document(self):
+        import tempfile
+        import zipfile
+
+        from report_workflow.nodes.docx_render import _normalize_doc_properties
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = _template_doc_with_front_matter(tmpdir, "實驗動物學的現在與未來", "機械系 E14122313 蔡知均")
+            _normalize_doc_properties(str(path), "實驗動物學的現在與未來", "機械系 E14122313 蔡知均")
+            with zipfile.ZipFile(path) as z:
+                app = z.read("docProps/app.xml").decode("utf-8")
+                core = z.read("docProps/core.xml").decode("utf-8")
+            self.assertNotIn("<TotalTime>6</TotalTime>", app)
+            self.assertNotIn("<Words>83</Words>", app)
+            self.assertNotIn("Microsoft Word 12.0.0", app)
+            self.assertIn("實驗動物學的現在與未來</dc:title>", core)
+            self.assertIn("機械系 E14122313 蔡知均</dc:creator>", core)
+
+    def test_byline_under_the_title_gets_the_author_style(self):
+        import tempfile
+
+        from docx import Document
+
+        from report_workflow.nodes.docx_render import _style_front_matter_bylines
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = _template_doc_with_front_matter(tmpdir, "標題", "機械系 E14122313 蔡知均")
+            self.assertTrue(_style_front_matter_bylines(str(path), {"author_block": "機械系 E14122313 蔡知均"}))
+            styles = [p.style.name for p in Document(str(path)).paragraphs]
+            self.assertEqual(styles[1], "Author")
+            # The same words later in the body are not front matter.
+            self.assertEqual(styles[3], "First Paragraph")
+
+    def test_template_style_samples_are_not_reported_as_lost_content(self):
+        """「Title; Subtitle; Author 在範本不在報告」 named pandoc's style samples."""
+        import tempfile
+        from pathlib import Path
+
+        from docx import Document
+
+        from report_workflow.nodes.docx_render import _REFERENCE_DOC, _reference_doc_body_carryover
+
+        self.assertEqual(_reference_doc_body_carryover(_REFERENCE_DOC), "")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            doc = Document(str(_REFERENCE_DOC))
+            doc.add_paragraph("國立成功大學 機械工程學系", style="Title")
+            path = Path(tmpdir) / "cover.docx"
+            doc.save(str(path))
+            self.assertIn("國立成功大學 機械工程學系", _reference_doc_body_carryover(path))
+
+
+class ShippedTemplateHeadingsUseTheirNamedLatinFont(unittest.TestCase):
+    """37-05: Title / Heading 1 / Heading 2 named Times New Roman and a theme font.
+
+    In Word the theme attribute wins, so headings' Latin text (「AI」
+    「FourBar」) came out sans-serif beside a Times New Roman body.
+    """
+
+    def test_no_style_names_both_a_latin_font_and_a_theme_font(self):
+        import re
+        import zipfile
+
+        from report_workflow.nodes.docx_render import _REFERENCE_DOC
+
+        with zipfile.ZipFile(_REFERENCE_DOC) as z:
+            styles = z.read("word/styles.xml").decode("utf-8")
+        for fonts in re.findall(r"<w:rFonts[^>]*/>", styles):
+            with self.subTest(fonts=fonts):
+                self.assertFalse("w:ascii=" in fonts and "w:asciiTheme=" in fonts)
+                self.assertFalse("w:hAnsi=" in fonts and "w:hAnsiTheme=" in fonts)
+
+
 if __name__ == "__main__":
     unittest.main()

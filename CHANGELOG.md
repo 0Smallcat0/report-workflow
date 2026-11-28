@@ -13,6 +13,8 @@ Found rewriting a Chinese course report (2026-11-28). Opt-in or bug fixes only.
 - Evidence: a block under ten characters is dropped only when it has no letter at all (page numbers, rules); a log line such as 「exit 0」 reaches the ledger and can be cited.
 - `scope_violation`: a later stage's file written early is named with the stage that owns it, and the message says to set it aside and put it back when `get_next_action` reaches that stage, instead of only "delete it if you created it".
 - `start_report` called again for the same report in the same `output_dir` says so: the warning and message name the earlier run's job id and folder, and the new folder to remove if it was a mistake.
+- DOCX: docProps no longer carry the template's statistics (TotalTime 6, Words 83, 「Microsoft Word 12.0.0」); an empty core title and author are filled from the front matter. The author and affiliation lines under the title use the Author style (centred) instead of First Paragraph. A template's style samples (「Title」「Subtitle」「Author」 in pandoc's reference document) are no longer reported as template content the report lost.
+- Shipped template: Title, Heading 1 and Heading 2 name Times New Roman without a competing theme font, so headings' Latin text matches the body in Word.
 - MCP server: with mcp 2.x installed it starts on `MCPServer` (FastMCP's new name) instead of exiting; the extra still pins `mcp<2`.
 - REGISTER_GATE: 「記住一句話：」「留下一句話：」 (a quotation introduced by a verb) is no longer a blog connective; 「一句話：」 opening a clause still is.
 
