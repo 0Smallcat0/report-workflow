@@ -4,6 +4,7 @@ The payload functions are pure and importable without the optional ``mcp``
 dependency; server construction itself is exercised only when the extra is
 installed.
 """
+import importlib
 import importlib.util
 import unittest
 
@@ -20,11 +21,17 @@ def _mcp_available() -> bool:
     Probing "mcp" alone found the top-level package on a runner where
     mcp.server.fastmcp does not exist, so the guard let the test through and it
     errored instead of skipping. Probe what is used, not what it starts with.
+    mcp 2.x ships a stub mcp.server.fastmcp that raises on import, so
+    find_spec alone reported it present; build_server falls back to the 2.x
+    name, MCPServer, and the probe imports whichever the server would use.
     """
-    try:
-        return importlib.util.find_spec("mcp.server.fastmcp") is not None
-    except (ImportError, ModuleNotFoundError, ValueError):
-        return False
+    for module, name in (("mcp.server.fastmcp", "FastMCP"), ("mcp.server.mcpserver", "MCPServer")):
+        try:
+            if getattr(importlib.import_module(module), name, None) is not None:
+                return True
+        except (ImportError, ModuleNotFoundError, ValueError):
+            continue
+    return False
 
 
 MCP_AVAILABLE = _mcp_available()

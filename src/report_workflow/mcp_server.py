@@ -152,18 +152,26 @@ def build_server():
     """Construct the FastMCP server (requires the optional ``mcp`` extra)."""
     try:
         from mcp.server.fastmcp import FastMCP
-    except ImportError as exc:  # pragma: no cover - exercised only without extra
-        # Quote the real failure. This used to say only "install the extra",
-        # which is what someone reads after installing the extra: mcp 2.0
-        # removed mcp.server.fastmcp, `mcp>=1.2` resolved to it in any clean
-        # environment, and the advice sent them back to the step they had just
-        # completed. The version bound now excludes 2.x; if this fires anyway,
-        # the reason is in the message rather than in a traceback nobody sees.
-        raise SystemExit(
-            "The MCP server could not start: " + str(exc)
-            + ". It needs the optional dependency at a supported version: "
-            'pip install "report-workflow[mcp]" (mcp>=1.2,<2).'
-        ) from exc
+    except ImportError as v1_exc:
+        # mcp 2.x renamed FastMCP to MCPServer (mcp.server.mcpserver). The
+        # extra still pins <2 so a clean install gets the tested line, but an
+        # environment that already has 2.x -- a shared interpreter, a newer
+        # plugin -- used to exit here with a server whose every tool works
+        # unchanged under the new name. Both expose the same constructor
+        # arguments and the same `tool()` decorator this module uses.
+        try:
+            from mcp.server.mcpserver import MCPServer as FastMCP
+        except ImportError as exc:  # pragma: no cover - exercised only without extra
+            # Quote the real failure. This used to say only "install the
+            # extra", which is what someone reads after installing the extra;
+            # if this fires, the reason is in the message rather than in a
+            # traceback nobody sees.
+            raise SystemExit(
+                "The MCP server could not start: " + str(v1_exc)
+                + ". It needs the optional dependency: "
+                'pip install "report-workflow[mcp]" (mcp>=1.2,<2; mcp 2.x '
+                "MCPServer is also accepted)."
+            ) from exc
 
     server = FastMCP(
         "report-workflow",
