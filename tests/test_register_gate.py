@@ -11,7 +11,7 @@ a results table naming a measured value is the report doing its job.
 """
 import unittest
 
-from report_workflow.nodes.register_gate import find_register_issues
+from report_workflow.nodes.register_gate import find_register_issues, first_person_section_titles
 
 
 FROM_A_DELIVERED_DOCUMENT: tuple[tuple[str, str], ...] = (
@@ -60,6 +60,44 @@ class RegisterGateTests(unittest.TestCase):
         self.assertIn("line 1", issue)
         self.assertIn("blog connective", issue)
         self.assertIn("state the point", issue)
+
+
+class FirstPersonVoiceTest(unittest.TestCase):
+    """A section that declares ``voice: first_person`` may say 我; nothing else changes."""
+
+    DRAFT = "\n\n".join((
+        "# 一、前言", "整理下來，我覺得這堂課在講同一件事。",
+        "# 三、心得", "這堂課讓我印象最深的是皮膚過敏的 AOP。",
+        "## 小節", "我想到失效分析。",
+        "這條是因為第一版差點用錯欄位。",
+        "# 四、附錄", "我把資料放在這裡。",
+    ))
+    OUTLINE = {"sections": {
+        "executive_summary": {"title": "一、前言"},
+        "recommendations": {"title": "三、心得", "voice": "first_person"},
+    }}
+
+    def test_declared_section_and_its_subsections_may_use_first_person(self):
+        titles = first_person_section_titles(self.OUTLINE)
+        self.assertEqual(titles, {"三、心得"})
+        issues = find_register_issues(self.DRAFT, titles)
+        first_person = [i for i in issues if "first-person" in i]
+        self.assertEqual(len(first_person), 2, issues)  # 前言 and 附錄 only
+        self.assertTrue(any("我覺得這堂課" in i for i in first_person))
+        self.assertTrue(any("我把資料" in i for i in first_person))
+
+    def test_other_patterns_still_apply_inside_a_voiced_section(self):
+        issues = find_register_issues(self.DRAFT, first_person_section_titles(self.OUTLINE))
+        self.assertTrue(any("development-process confession" in i for i in issues), issues)
+
+    def test_no_declaration_keeps_the_old_behaviour(self):
+        issues = find_register_issues(self.DRAFT)
+        self.assertEqual(sum("first-person" in i for i in issues), 4, issues)
+
+    def test_title_falls_back_to_the_blueprint(self):
+        outline = {"sections": {"recommendations": {"voice": "first_person"}}}
+        blueprint = {"sections": {"recommendations": {"title": "Recommendations", "title_zh": "建議事項"}}}
+        self.assertEqual(first_person_section_titles(outline, blueprint), {"Recommendations", "建議事項"})
 
 
 if __name__ == "__main__":

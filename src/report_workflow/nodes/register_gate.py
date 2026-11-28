@@ -34,7 +34,9 @@ REGISTER_PATTERNS: list[tuple[str, str, str]] = [
     (
         "first-person process narration",
         r"(?<![自忘無无唯])我(?![們们])|\b(?:I|we)\s+(?:originally|first|then|forgot|missed|realised|realized)\b",
-        "report what holds, not how the author arrived at it",
+        "report what holds, not how the author arrived at it (a section meant to be in the "
+        "author's own voice, such as a course reflection 心得, can set \"voice\": \"first_person\" "
+        "on its outline.json entry)",
     ),
     (
         "development-process confession",
@@ -79,11 +81,57 @@ def _prose_lines(markdown: str) -> list[tuple[int, str]]:
     return out
 
 
-def find_register_issues(markdown: str) -> list[str]:
-    """Every register violation in the document's own prose, as author-facing text."""
+#: The one pattern a section may opt out of. A course reflection (心得) or a
+#: policy statement made in the author's own name is written in the first person
+#: by definition; blocking every 「我」 there refused the genre itself, and the
+#: only way through was to strip the voice the assignment asked for. The other
+#: patterns (confessions, emoji, blog connectives) still apply in such a section.
+FIRST_PERSON_LABEL = "first-person process narration"
+
+_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+
+
+def _heading_key(text: str) -> str:
+    return " ".join(str(text or "").split())
+
+
+def first_person_section_titles(outline: dict | None, blueprint: dict | None = None) -> set[str]:
+    """Headings of outline sections that declare ``"voice": "first_person"``."""
+    titles: set[str] = set()
+    sections = (outline or {}).get("sections") or {}
+    if isinstance(sections, list):
+        sections = {str(item.get("section_id")): item for item in sections if isinstance(item, dict)}
+    blueprint_sections = (blueprint or {}).get("sections") or {}
+    for section_id, section in sections.items():
+        if not isinstance(section, dict) or section.get("voice") != "first_person":
+            continue
+        bp = blueprint_sections.get(section_id) or {}
+        for title in (section.get("title"), bp.get("title_zh"), bp.get("title")):
+            if title:
+                titles.add(_heading_key(title))
+    return titles
+
+
+def find_register_issues(markdown: str, first_person_titles: set[str] | frozenset[str] = frozenset()) -> list[str]:
+    """Every register violation in the document's own prose, as author-facing text.
+
+    Lines under a top-level heading named in ``first_person_titles`` (until the
+    next heading of the same or a higher level) are not checked for first-person
+    narration; every other pattern still applies to them.
+    """
     issues: list[str] = []
+    voiced_level: int | None = None
     for number, line in _prose_lines(markdown):
+        heading = _HEADING.match(line)
+        if heading:
+            level = len(heading.group(1))
+            if voiced_level is not None and level <= voiced_level:
+                voiced_level = None
+            if voiced_level is None and _heading_key(heading.group(2)) in first_person_titles:
+                voiced_level = level
         for label, pattern, remedy in REGISTER_PATTERNS:
+            if voiced_level is not None and label == FIRST_PERSON_LABEL:
+                continue
             match = re.search(pattern, line, re.IGNORECASE)
             if not match:
                 continue
@@ -106,7 +154,8 @@ def run_register_gate(state: ReportState) -> ReportState:
         state.runtime["register_report_path"] = ""
         return state
 
-    issues = find_register_issues(Path(draft_path).read_text(encoding="utf-8"))
+    voiced = first_person_section_titles(state.plan.get("outline"), state.plan.get("blueprint"))
+    issues = find_register_issues(Path(draft_path).read_text(encoding="utf-8"), voiced)
     report = {
         "job_id": state.job_id,
         "status": "passed" if not issues else "failed",
