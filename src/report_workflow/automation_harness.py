@@ -698,6 +698,29 @@ def _invalidate_from(manifest: dict[str, Any], target_stage: str, error: dict[st
     manifest["current_stage"] = target_stage
 
 
+def _later_stage_owners(stage: str, rel_paths: list[str]) -> list[tuple[str, str]]:
+    """(path, stage) for each path a stage after ``stage`` owns.
+
+    The pipeline-generated figure plan is left out: setting it aside is itself
+    a change, which the message already warns about.
+    """
+    order = list(STAGE_DEFS)
+    if stage not in order:
+        return []
+    later = order[order.index(stage) + 1:]
+    owners: list[tuple[str, str]] = []
+    for rel_path in rel_paths:
+        if rel_path == "section_drafts/figure_plan.json":
+            continue
+        owner = next(
+            (name for name in later if _matches(rel_path, STAGE_DEFS[name]["allowed_write_paths"])),
+            None,
+        )
+        if owner:
+            owners.append((rel_path, owner))
+    return owners
+
+
 def _scope_violation_message(stage: str, violations: list[dict[str, str]]) -> str:
     """Say what went wrong and how to get out of it.
 
@@ -715,12 +738,29 @@ def _scope_violation_message(stage: str, violations: list[dict[str, str]]) -> st
         violation.get("relative_path") or violation.get("path", "")
         for violation in violations
     ))
-    named = ", ".join(paths[:5])
+    # A later stage's file written ahead of time — an author who writes the
+    # claim matrix, outline and drafts in one go — is the common case, and the
+    # advice below ("delete it if you created it") reads as "throw away your
+    # outline". It only has to wait (37-05, 2026-11-28).
+    early = dict(_later_stage_owners(stage, paths))
+    named = ", ".join(
+        f"{path} (owned by the later {early[path]} stage)" if path in early else path
+        for path in paths[:5]
+    )
     if len(paths) > 5:
         named += f", and {len(paths) - 5} more"
+    lead = ""
+    if early:
+        lead = (
+            f"A file owned by a later stage is not wrong, only early: move it out "
+            "of the run directory (keep it), submit again, and put it back when "
+            "get_next_action reports the stage that owns it; it is validated then. "
+            "For anything else: "
+        )
     return (
         "Author-owned artifacts changed outside the current stage write scope: "
         f"{named}. "
+        + lead +
         f"Put each path listed in `violations` back as it stood when the {stage} "
         "stage began — delete it if you created it, restore its previous content "
         "if it already existed — then submit again. Note that some files under an "

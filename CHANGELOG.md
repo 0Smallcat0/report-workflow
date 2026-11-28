@@ -10,6 +10,8 @@ Found rewriting a Chinese course report (2026-11-28). Opt-in or bug fixes only.
 - Spec `references: false` drops the reference section; `title_break: false` keeps a no-TOC body on the title page (CLI `--no-references`, `--no-title-break`).
 - `references: false` now also drops the in-text (Author, Year) citations that pointed into the dropped list (37-23 shipped 65 of them and deleted them by hand); on `render` alone it binds the citations again. `render --toc` restoring the contents page no longer depends on `title_break`.
 - Citation cleanup keeps the space between a URL and the full-width punctuation after it (「…/fourbar ，」); a space a vanished citation leaves before 。 is still removed.
+- Evidence: a block under ten characters is dropped only when it has no letter at all (page numbers, rules); a log line such as 「exit 0」 reaches the ledger and can be cited.
+- `scope_violation`: a later stage's file written early is named with the stage that owns it, and the message says to set it aside and put it back when `get_next_action` reaches that stage, instead of only "delete it if you created it".
 - MCP server: with mcp 2.x installed it starts on `MCPServer` (FastMCP's new name) instead of exiting; the extra still pins `mcp<2`.
 - REGISTER_GATE: 「記住一句話：」「留下一句話：」 (a quotation introduced by a verb) is no longer a blog connective; 「一句話：」 opening a clause still is.
 

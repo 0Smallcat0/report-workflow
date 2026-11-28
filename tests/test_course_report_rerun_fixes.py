@@ -70,5 +70,33 @@ class SpaceAfterUrlSurvivesCitationCleanup(unittest.TestCase):
         self.assertEqual(resolved.strip(), "價格週期支配。")
 
 
+class EarlyLaterStageFilesSayHowToProceed(unittest.TestCase):
+    """37-05: claim_matrix, outline and drafts written at once were refused.
+
+    Refusing them is deliberate (the stage that validates them has not been
+    reached), but the message said to delete each file "if you created it" —
+    the author's own outline and drafts — and never that they only had to be
+    set aside until their stage came up. The author found that out by trial.
+    """
+
+    def _message(self):
+        from report_workflow.automation_harness import _scope_violation_message
+
+        return _scope_violation_message("claim_matrix", [
+            {"relative_path": "outline.json", "reason": "changed outside current stage write scope"},
+            {"relative_path": "structured_drafts.json", "reason": "changed outside current stage write scope"},
+        ])
+
+    def test_names_the_stage_each_early_file_belongs_to(self):
+        message = self._message()
+        self.assertIn("outline.json (owned by the later outline stage)", message)
+        self.assertIn("structured_drafts.json (owned by the later drafts stage)", message)
+
+    def test_says_to_set_them_aside_not_delete_them(self):
+        message = self._message()
+        self.assertIn("move it out of the run directory (keep it)", message)
+        self.assertIn("get_next_action", message)
+
+
 if __name__ == "__main__":
     unittest.main()
