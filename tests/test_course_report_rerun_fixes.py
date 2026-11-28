@@ -250,5 +250,51 @@ class ShippedTemplateHeadingsUseTheirNamedLatinFont(unittest.TestCase):
                 self.assertFalse("w:hAnsi=" in fonts and "w:hAnsiTheme=" in fonts)
 
 
+class BrokenToolShimIsNamed(unittest.TestCase):
+    """37-05: ~/.local/bin/pdftoppm.cmd launched poppler-25.07.0, since removed.
+
+    The visual check reported only that it was skipped; the author found the
+    stale path by reading the shim, and poppler-26.09.0 was installed all along.
+    """
+
+    def _shim(self, tmp, target):
+        from pathlib import Path
+
+        shim = Path(tmp) / "pdftoppm.cmd"
+        shim.write_text(f'@echo off\r\n"{target}" %*\r\n', encoding="utf-8")
+        return shim
+
+    def test_a_shim_to_a_missing_exe_falls_back_to_an_installed_one(self):
+        import tempfile
+        from pathlib import Path
+
+        from report_workflow.nodes.visual_render_check import _resolve_shim_target
+
+        with tempfile.TemporaryDirectory() as tmp:
+            installed = Path(tmp) / "poppler-26.09.0" / "Library" / "bin" / "pdftoppm.exe"
+            installed.parent.mkdir(parents=True)
+            installed.write_bytes(b"")
+            missing = Path(tmp) / "poppler-25.07.0" / "Library" / "bin" / "pdftoppm.exe"
+            resolved, problem = _resolve_shim_target(
+                str(self._shim(tmp, missing)), "pdftoppm.exe", [str(installed)]
+            )
+            self.assertEqual(Path(resolved), installed)
+            self.assertEqual(problem, "")
+
+    def test_with_nothing_installed_the_message_names_the_missing_path(self):
+        import tempfile
+        from pathlib import Path
+
+        from report_workflow.nodes.visual_render_check import _resolve_shim_target
+
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "poppler-25.07.0" / "Library" / "bin" / "pdftoppm.exe"
+            shim = self._shim(tmp, missing)
+            _resolved, problem = _resolve_shim_target(str(shim), "pdftoppm.exe", [])
+            self.assertIn(str(shim), problem)
+            self.assertIn(str(missing), problem)
+            self.assertIn("does not exist", problem)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -72,6 +72,57 @@ def _resolve_soffice_executable(path: str) -> str:
     return path
 
 
+def _poppler_candidates() -> list[str]:
+    """Every WinGet Poppler pdftoppm.exe on this machine, newest version first.
+
+    The fallback named one version, poppler-25.07.0; an upgrade to 26.09.0
+    removed it, and the check was skipped with Poppler installed.
+    """
+    root = Path.home() / "AppData/Local/Microsoft/WinGet/Packages"
+    found = list(root.glob("oschwartz10612.Poppler_*/poppler-*/Library/bin/pdftoppm.exe"))
+
+    def version(path: Path) -> tuple[int, ...]:
+        match = re.search(r"poppler-([\d.]+)", str(path))
+        return tuple(int(part) for part in match.group(1).split(".") if part) if match else ()
+
+    return [str(path) for path in sorted(found, key=version, reverse=True)]
+
+
+def _resolve_shim_target(path: str, exe_name: str, fallbacks: list[str] | tuple[str, ...] = ()) -> tuple[str, str]:
+    """(program to run, problem) for a tool found as a `.cmd`/`.bat` shim.
+
+    A shim names the real program in quotes. When that program is gone — the
+    package was upgraded and the versioned folder removed — the shim fails
+    every time and the check was reported as merely skipped, with nothing to
+    say which file was wrong (37-05, ~/.local/bin/pdftoppm.cmd → a removed
+    poppler-25.07.0). An installed copy among `fallbacks` is used instead; with
+    none, the problem names the shim, the missing path, and the fix.
+    """
+    if not str(path).lower().endswith((".cmd", ".bat")):
+        return path, ""
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return path, ""
+    targets = re.findall(r'"([^"]+?%s)"' % re.escape(exe_name), text, flags=re.IGNORECASE)
+    for target in targets:
+        if Path(target).exists():
+            return target, ""
+    sibling = Path(path).with_name(exe_name)
+    if sibling.exists():
+        return str(sibling), ""
+    if not targets:
+        return path, ""
+    for candidate in fallbacks:
+        if Path(candidate).exists():
+            return str(candidate), ""
+    return path, (
+        f"{path} launches {targets[0]}, which does not exist (the package was probably "
+        f"upgraded or removed); edit the shim to point at the installed {exe_name}, "
+        "or reinstall it"
+    )
+
+
 def _convert_to_pdf(soffice: str, docx_path: str | Path, visual_dir: Path) -> Path:
     """Convert with soffice; a path with non-ASCII characters goes through an ASCII copy.
 
@@ -209,9 +260,11 @@ def run_visual_render_check(state: ReportState) -> ReportState:
     ])
     if soffice:
         soffice = _resolve_soffice_executable(soffice)
-    pdftoppm = _find_executable("pdftoppm", [
-        str(Path.home() / "AppData/Local/Microsoft/WinGet/Packages/oschwartz10612.Poppler_Microsoft.Winget.Source_8wekyb3d8bbwe/poppler-25.07.0/Library/bin/pdftoppm.exe"),
-    ])
+    poppler = _poppler_candidates()
+    pdftoppm = _find_executable("pdftoppm", poppler)
+    tool_problem = ""
+    if pdftoppm:
+        pdftoppm, tool_problem = _resolve_shim_target(pdftoppm, "pdftoppm.exe", poppler)
 
     run_dir = WORKFLOW_RUNS_DIR / state.job_id
     visual_dir = run_dir / "visual_check"
@@ -241,6 +294,12 @@ def run_visual_render_check(state: ReportState) -> ReportState:
         # render-issue list and downgrades the verdict on a clean report,
         # over tools the project never asks anyone to install.
         report["skipped_reason"] = "LibreOffice soffice or Poppler pdftoppm not found"
+        state.runtime["visual_render_check_report_path"] = write_json_artifact(
+            state, "visual_render_check_report.json", report
+        )
+        return state
+    if tool_problem:
+        report["skipped_reason"] = f"optional renderer could not be run: {tool_problem}"
         state.runtime["visual_render_check_report_path"] = write_json_artifact(
             state, "visual_render_check_report.json", report
         )
