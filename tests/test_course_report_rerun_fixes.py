@@ -98,5 +98,54 @@ class EarlyLaterStageFilesSayHowToProceed(unittest.TestCase):
         self.assertIn("get_next_action", message)
 
 
+class SecondStartReportNamesTheFirstRun(unittest.TestCase):
+    """37-23: calling start_report twice opened run_4ff697a4 beside run_58d03d50.
+
+    Nothing said so; the author found the stray folder later. A second run can
+    be intended, so it is not refused — but the response names the earlier one.
+    """
+
+    def _start(self, src, out):
+        from unittest.mock import patch
+
+        from report_workflow.agent_wrapper import start_report_task
+
+        with patch("report_workflow.preflight.importlib.util.find_spec", return_value=object()), \
+             patch("report_workflow.preflight._find_executable", return_value="/usr/bin/tool"):
+            return start_report_task(
+                "課堂報告",
+                [str(src)],
+                output_dir=str(out),
+                report_profile="custom",
+                title="同一份報告",
+                preflight_confirmed=True,
+                preflight_decisions={
+                    "confirmed_by_user": True,
+                    "install_decisions": {},
+                    "feature_decisions": {"web_research": "skip", "notebook_sync": "skip"},
+                },
+            )
+
+    def test_second_call_warns_with_the_first_job_id(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            src = Path(tmpdir) / "notes.md"
+            src.write_text("# 筆記\n\n替代方法要經過驗證才會被法規接受。\n", encoding="utf-8")
+            out = Path(tmpdir) / "out"
+            first = self._start(src, out)
+            self.assertEqual(first["status"], "awaiting_agent_artifacts", first)
+            self.assertFalse(
+                any("already" in w for w in first.get("warnings", [])), first.get("warnings")
+            )
+            second = self._start(src, out)
+            self.assertEqual(second["status"], "awaiting_agent_artifacts", second)
+            self.assertNotEqual(first["job_id"], second["job_id"])
+            joined = " ".join(second.get("warnings", []))
+            self.assertIn(first["job_id"], joined)
+            self.assertIn(first["job_id"], second["message"])
+
+
 if __name__ == "__main__":
     unittest.main()

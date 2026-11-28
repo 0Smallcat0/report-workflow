@@ -278,6 +278,23 @@ def check_setup() -> dict:
         return {"status": "failed", "error": str(e)}
 
 
+def _earlier_runs_of_same_report(state) -> list[tuple[str, str]]:
+    """(job_id, run_dir) of other runs with the same folder slug next to this one."""
+    try:
+        run_dir = run_dir_for(state)
+    except Exception:
+        return []
+    slug, sep, _job = run_dir.name.rpartition("--")
+    if not sep:
+        return []
+    found = []
+    for sibling in sorted(run_dir.parent.glob(f"{slug}--run_*")):
+        if sibling == run_dir or not sibling.is_dir():
+            continue
+        found.append((sibling.name.rpartition("--")[2], str(sibling)))
+    return found
+
+
 def start_report_task(
     prompt: str,
     source_files: list[str | dict],
@@ -405,6 +422,18 @@ def start_report_task(
         )
 
         warnings = list(state.runtime.get("warnings", []))
+        earlier_runs = _earlier_runs_of_same_report(state)
+        if earlier_runs:
+            # 37-23 called start_report twice and got a second run beside the
+            # first with no word about it; the stray folder was found later. A
+            # second run may be intended, so it is not refused.
+            warnings.append(
+                "this output_dir already holds a run of the same report: "
+                + ", ".join(f"{job} ({path})" for job, path in earlier_runs)
+                + f". This call started a new run, {state.job_id}. To continue the "
+                "earlier one, pass its job_id to get_next_action; if this one was "
+                "started by mistake, remove its folder: " + str(run_dir_for(state))
+            )
         blueprint_sections = (state.plan.get("blueprint") or {}).get("sections") or {}
         untitled = (
             not str(title or "").strip()
@@ -472,6 +501,13 @@ def start_report_task(
                     "",
                 ])
 
+            if earlier_runs:
+                msg_lines.extend([
+                    "A run of the same report already exists in this output_dir: "
+                    + ", ".join(job for job, _path in earlier_runs)
+                    + f". This is a new run ({state.job_id}); see warnings.",
+                    "",
+                ])
             if missing_front_matter:
                 msg_lines.extend([
                     f"This profile will not publish without {', '.join(missing_front_matter)}. "
