@@ -139,6 +139,14 @@ session:
 - No inflating a benchmark by deleting cases. The documented misses in the
   adversarial corpus mark the measured edge of lexical checking; they are the
   credibility, not a backlog.
+- No OCR. A PDF page with no text layer (a scanned slide, a table pasted as a
+  picture) yields no evidence; its facts are written uncited or the user
+  supplies the text as a source of its own (37-23, review 2026-12-05).
+- FE does not derive a bound, a range or an approximation from raw values: 「相差不到
+  10⁻⁷」, 「桿長 20–160」 and 「幾十年」 are not checked against the figures they
+  summarize. A derived figure is made citable with `register_derived_evidence`
+  (min/max over a table, or a formula), and an approximate count is not read as
+  a number at all (37-05, 37-23, review 2026-12-05).
 
 A misleading message is a defect, not a cosmetic issue. Several releases exist
 because the tool reported the wrong reason for stopping, and the wrong reason
