@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Found rewriting a Chinese course report (2026-11-28). Opt-in or bug fixes only.
+
+- FE: unit aliases check/test/pose/item (and 項/個) read as a count; deg/degree/度 read as °.
+- FE: 1.17×10⁻¹³ and 1.17E-013 are the same number.
+- FE: the match tolerance is relative (1%) with a tiny absolute floor, so 1.17E-12 no longer matches 1.17E-13.
+- Spec `references: false` drops the reference section; `title_break: false` keeps a no-TOC body on the title page (CLI `--no-references`, `--no-title-break`).
+
 ## 4.41.3 - 2026-11-18
 
 Six fixes found by rewriting a Chinese policy report end to end (2026-11-18). No

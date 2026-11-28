@@ -354,6 +354,8 @@ def prepare_workflow(
     source_selections: dict[str, dict] | None = None,
     cjk_font: str | None = None,
     toc: bool | None = None,
+    references: bool | None = None,
+    title_break: bool | None = None,
 ) -> ReportState:
     """Prepare deterministic artifacts and agent task briefs.
 
@@ -376,12 +378,20 @@ def prepare_workflow(
             DFKai-SB. Unset keeps the template's own choice.
         toc: ``False`` leaves the table of contents out of the rendered
             document; unset or ``True`` keeps it.
+        references: ``False`` leaves the list of references out of the
+            rendered document.
+        title_break: ``False`` starts the body right under the title block
+            instead of on a new page (only without a table of contents).
     """
     state = ReportState.new(user_prompt, uploaded_files, output_dir, front_matter=front_matter)
     if cjk_font and str(cjk_font).strip():
         state.spec["cjk_font"] = str(cjk_font).strip()
     if toc is False:
         state.spec["toc"] = False
+    if references is False:
+        state.spec["references"] = False
+    if title_break is False:
+        state.spec["title_break"] = False
     if report_profile:
         state.spec["report_profile_override"] = report_profile
     state.spec["task_intent"] = intent
@@ -565,6 +575,8 @@ def render_workflow(
     reference_docx: str | None = None,
     cjk_font: str | None = None,
     toc: bool | None = None,
+    references: bool | None = None,
+    title_break: bool | None = None,
 ) -> ReportState:
     """Render and package a validated report workflow.
 
@@ -582,8 +594,16 @@ def render_workflow(
         state.spec["cjk_font"] = str(cjk_font).strip()
     if toc is False:
         state.spec["toc"] = False
+    if references is False:
+        state.spec["references"] = False
+    if title_break is False:
+        state.spec["title_break"] = False
     elif toc is True:
         state.spec.pop("toc", None)
+    if references is True:
+        state.spec.pop("references", None)
+    if title_break is True:
+        state.spec.pop("title_break", None)
     _assert_render_ready(state)
     return _run_nodes(state, render_nodes())
 

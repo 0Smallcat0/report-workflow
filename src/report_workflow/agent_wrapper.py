@@ -302,6 +302,8 @@ def start_report_task(
     source_citation_columns: list[str] | None = None,
     cjk_font: str | None = None,
     toc: bool | None = None,
+    references: bool | None = None,
+    title_break: bool | None = None,
 ) -> dict:
     """Step 1: Start the report generation workflow.
 
@@ -379,6 +381,8 @@ def start_report_task(
             source_citation_columns=source_citation_columns,
             cjk_font=cjk_font,
             toc=toc,
+            references=references,
+            title_break=title_break,
             source_citations=source_citations,
             source_selections=source_selections,
             front_matter={

@@ -224,6 +224,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Leave the table of contents out of the rendered document",
     )
     prepare.add_argument(
+        "--no-references",
+        action="store_true",
+        help="Leave the list of references out of the rendered document",
+    )
+    prepare.add_argument(
+        "--no-title-break",
+        action="store_true",
+        help="Start the body right under the title block instead of on a new page (with --no-toc)",
+    )
+    prepare.add_argument(
         "--keyword",
         action="append",
         default=[],
@@ -278,6 +288,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Leave the table of contents out of the rendered document",
     )
+    render.add_argument(
+        "--no-references",
+        action="store_true",
+        help="Leave the list of references out of the rendered document",
+    )
+    render.add_argument(
+        "--no-title-break",
+        action="store_true",
+        help="Start the body right under the title block instead of on a new page (with --no-toc)",
+    )
 
     status = subcommands.add_parser("status", help="Show current workflow status")
     status.add_argument("--job-id", required=True, help="Workflow job id")
@@ -298,6 +318,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-toc",
         action="store_true",
         help="Leave the table of contents out of the rendered document",
+    )
+    run.add_argument(
+        "--no-references",
+        action="store_true",
+        help="Leave the list of references out of the rendered document",
+    )
+    run.add_argument(
+        "--no-title-break",
+        action="store_true",
+        help="Start the body right under the title block instead of on a new page (with --no-toc)",
     )
     run.add_argument(
         "--verbose",
@@ -949,6 +979,8 @@ def main(argv: list[str] | None = None) -> int:
                 reference_docx=args.reference_docx,
                 cjk_font=args.cjk_font,
                 toc=False if args.no_toc else None,
+                references=False if args.no_references else None,
+                title_break=False if args.no_title_break else None,
                 source_citations=source_citations or None,
                 source_selections=source_selections or None,
             )
@@ -975,6 +1007,8 @@ def main(argv: list[str] | None = None) -> int:
                 reference_docx=args.reference_docx,
                 cjk_font=args.cjk_font,
                 toc=False if args.no_toc else None,
+                references=False if args.no_references else None,
+                title_break=False if args.no_title_break else None,
             )
             _print_state(state)
             return 0
@@ -997,6 +1031,8 @@ def main(argv: list[str] | None = None) -> int:
                 reference_docx=args.reference_docx,
                 cjk_font=args.cjk_font,
                 toc=False if args.no_toc else None,
+                references=False if args.no_references else None,
+                title_break=False if args.no_title_break else None,
             )
             _print_state(state)
             return 0

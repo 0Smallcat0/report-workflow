@@ -394,7 +394,9 @@ _TOC_PLACEHOLDERS = {
 }
 
 
-def _toc_openxml_block(language: str, page_break_before: bool, include_toc: bool = True) -> str:
+def _toc_openxml_block(
+    language: str, page_break_before: bool, include_toc: bool = True, title_break: bool = True
+) -> str:
     """Raw OOXML table-of-contents block for the pandoc input.
 
     pandoc's own --toc places the TOC ahead of everything, which puts it in
@@ -405,8 +407,9 @@ def _toc_openxml_block(language: str, page_break_before: bool, include_toc: bool
     """
     if not include_toc:
         # No contents page (``toc: false``): keep only the page break that
-        # separates a cover from the body.
-        if not page_break_before:
+        # separates a cover from the body, unless ``title_break: false`` says
+        # the body starts straight under the title block (a course report).
+        if not page_break_before or not title_break:
             return ""
         return '```{=openxml}\n<w:p><w:r><w:br w:type="page"/></w:r></w:p>\n```'
     title = _TOC_TITLES.get(language, _TOC_TITLES["en"])
@@ -541,6 +544,7 @@ def _inject_toc(
     cover_title: str = "",
     title_leads: bool = False,
     include_toc: bool = True,
+    title_break: bool = True,
 ) -> str:
     """Insert the TOC block after the front matter or a leading cover section.
 
@@ -557,7 +561,7 @@ def _inject_toc(
         separator = "\n\n---\n\n"
         idx = md_content.find(separator)
         if idx != -1:
-            block = _toc_openxml_block(language, page_break_before=True, include_toc=include_toc)
+            block = _toc_openxml_block(language, page_break_before=True, include_toc=include_toc, title_break=title_break)
             head = md_content[:idx]
             body = md_content[idx + len(separator):]
             # The front matter is the cover. A cover section with nothing in
@@ -574,7 +578,7 @@ def _inject_toc(
         if headings and cover_title in headings[0].group(0):
             end = headings[1].start() if len(headings) >= 2 else len(md_content)
             cover_body = md_content[headings[0].end():end].strip()
-            toc_block = _toc_openxml_block(language, page_break_before=True, include_toc=include_toc)
+            toc_block = _toc_openxml_block(language, page_break_before=True, include_toc=include_toc, title_break=title_break)
             head = md_content[:headings[0].start()]
             if cover_body:
                 cover_block = _cover_openxml_block(cover_body)
@@ -585,10 +589,10 @@ def _inject_toc(
         # the TOC belongs after it, not on top of it.
         headings = list(re.finditer(r"^# .*$", md_content, flags=re.MULTILINE))
         if len(headings) >= 2:
-            block = _toc_openxml_block(language, page_break_before=True, include_toc=include_toc)
+            block = _toc_openxml_block(language, page_break_before=True, include_toc=include_toc, title_break=title_break)
             idx = headings[1].start()
             return md_content[:idx] + block + "\n\n" + md_content[idx:]
-    block = _toc_openxml_block(language, page_break_before=False, include_toc=include_toc)
+    block = _toc_openxml_block(language, page_break_before=False, include_toc=include_toc, title_break=title_break)
     return block + "\n\n" + md_content if block else md_content
 
 
@@ -2115,6 +2119,10 @@ def run_docx_render(state: ReportState) -> ReportState:
     pub_ref_md = _localize_reference_heading(
         pub_ref_md, md_content, state.plan.get("blueprint") or {}
     )
+    if state.spec.get("references") is False:
+        # ``references: false``: a course report that is not to carry a list of
+        # references (the owner's template has none). Nothing is cited in the text.
+        pub_ref_md = ""
     if pub_ref_md.strip():
         md_content = _insert_before_appendices(md_content, pub_ref_md)
 
@@ -2166,6 +2174,7 @@ def run_docx_render(state: ReportState) -> ReportState:
             cover_title=cover_title,
             title_leads=title_leads,
             include_toc=state.spec.get("toc") is not False,
+            title_break=state.spec.get("title_break") is not False,
         ),
         reference_doc,
     )

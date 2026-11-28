@@ -699,8 +699,28 @@ _DETERMINER_RE = re.compile(r"(?:這|这|那|每|同|另|前|後|后)\s*$")
 _COPULA_RE = re.compile(r"(?:是|為|为)\s*$")
 
 
+_SUPERSCRIPT_TO_ASCII = str.maketrans(
+    "⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹", "+-0123456789"
+)
+
+#: 1.17x10^-13 written with a times sign and a superscript exponent is the same
+#: figure as 1.17E-13. NFKC would turn the superscript exponent into plain digits
+#: ("10^-13" -> "10-13"), so the product form is rewritten to E notation first.
+_SCI_PRODUCT_RE = re.compile(
+    r"(?<![\w.])(\d+(?:\.\d+)?)[ 	]*[×xX][ 	]*10[ 	]*"
+    r"(?:\^[ 	]*\(?([+\-−]?\d+)\)?|([⁺⁻]?[⁰¹²³⁴-⁹]+))"
+)
+
+
+def _sci_product_to_e(match: "re.Match[str]") -> str:
+    exponent = match.group(2) or (match.group(3) or "").translate(_SUPERSCRIPT_TO_ASCII)
+    return f"{match.group(1)}E{exponent.replace(chr(0x2212), '-')}"
+
+
 def _normalize_for_numbers(text: str) -> str:
-    shielded = (text or "").replace(_FULLWIDTH_COMMA, _COMMA_SHIELD)
+    shielded = _SCI_PRODUCT_RE.sub(_sci_product_to_e, text or "").replace(
+        _FULLWIDTH_COMMA, _COMMA_SHIELD
+    )
     return unicodedata.normalize("NFKC", shielded).replace(
         _COMMA_SHIELD, _FULLWIDTH_COMMA
     )
@@ -1112,10 +1132,19 @@ def _normalize_number_str(s: str) -> float:
     return float(s.lstrip('~').replace(',', ''))
 
 
+def _value_tolerance(value: float) -> float:
+    """1% of the figure, plus float slack that cannot swallow a small figure.
+
+    A flat 1e-9 of slack made every reading below 1e-9 equal to every other:
+    a claim of 1.17E-12 matched evidence of 1.17E-13.
+    """
+    return abs(value * 0.01) + min(1e-9, abs(value) * 1e-6)
+
+
 def _same_value(claim_val: float, evidence_num: str) -> bool:
     """Is this evidence number the same quantity the claim states?"""
     try:
-        return abs(claim_val - _normalize_number_str(evidence_num)) <= abs(claim_val * 0.01) + 1e-9
+        return abs(claim_val - _normalize_number_str(evidence_num)) <= _value_tolerance(claim_val)
     except ValueError:
         return False
 
@@ -1206,6 +1235,13 @@ _UNIT_ALIASES = {
     "項": "count", "项": "count",
     "筆": "count", "笔": "count",
     "種": "count", "种": "count",
+    # The same counters in the evidence's language: a test log that prints
+    # "131 checks" and "34812 poses" supports a claim written 131 項 and
+    # 34,812 個姿態 - nothing but the measure word differs.
+    "check": "count", "checks": "count", "test": "count", "tests": "count",
+    "pose": "count", "poses": "count", "item": "count", "items": "count",
+    # An angle printed "41.752 deg" and written 41.752 degrees-sign.
+    "deg": "°", "degree": "°", "degrees": "°", "度": "°",
 }
 
 
@@ -1843,7 +1879,7 @@ def _content_overlap_findings(
             if not _units_match(unit, ev_unit):
                 continue
             try:
-                if abs(claim_val - _normalize_number_str(ev_num)) <= abs(claim_val * 0.01) + 1e-9:
+                if abs(claim_val - _normalize_number_str(ev_num)) <= _value_tolerance(claim_val):
                     bounded_match = (ev_text, ev_unit)
                     break
             except ValueError:
@@ -1860,7 +1896,7 @@ def _content_overlap_findings(
             except ValueError:
                 continue
             # Allow 1% tolerance for floating point
-            if abs(claim_val - ev_val) > abs(claim_val * 0.01) + 1e-9:
+            if abs(claim_val - ev_val) > _value_tolerance(claim_val):
                 continue
             if claim_val != ev_val and _decimal_places(num_str) > _decimal_places(ev_num):
                 # Within tolerance, but the claim states more decimal places
@@ -2250,7 +2286,7 @@ def _covered(claim_number: tuple[str, str], available: list[tuple[str, str]]) ->
         if not _units_match(unit, other_unit):
             continue
         try:
-            if abs(value - _normalize_number_str(other)) <= abs(value * 0.01) + 1e-9:
+            if abs(value - _normalize_number_str(other)) <= _value_tolerance(value):
                 return True
         except ValueError:
             continue
