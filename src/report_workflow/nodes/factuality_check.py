@@ -368,6 +368,11 @@ _CJK_NUMBER_RE = re.compile(
 )
 
 
+#: A character next to a Chinese numeral that makes it an approximation.
+_APPROXIMATE_BEFORE = frozenset("幾几數数好")
+_APPROXIMATE_AFTER = frozenset("多餘余幾几來来")
+
+
 def _cjk_numeral_value(text: str) -> float | None:
     """A Chinese numeral as a number, or None when it is not worth guessing.
 
@@ -389,6 +394,11 @@ def _cjk_numeral_value(text: str) -> float | None:
     digit: int | None = None
     for char in whole:
         if char in _CJK_DIGITS:
+            # Two digits side by side — 二三十, 三四個 — are an approximate
+            # range, not one number: 「二三十年」 read as 30 年. Only 零 may
+            # stand next to a digit (一百零五).
+            if digit not in (None, 0) and _CJK_DIGITS[char] != 0:
+                return None
             digit = _CJK_DIGITS[char]
         elif char in _CJK_UNITS:
             section += (1 if digit is None else digit) * _CJK_UNITS[char]
@@ -425,6 +435,10 @@ _CJK_UNIT_WORDS = (
     "座", "個", "个", "家", "間", "间", "名", "人", "次", "筆", "笔", "件", "台", "部",
     "種", "种", "項", "项", "條", "条", "張", "张", "位", "頁", "页", "章", "節", "节",
     "版", "廠", "厂", "站", "組", "组", "批", "層", "层", "倍", "成",
+    # 「分為四段」「四級」「十二隻動物」 (37-23, a course report on animal
+    # testing): without these the Chinese numeral had no unit and the claim's
+    # 「4 段」 was reported as not stated.
+    "段", "級", "级", "隻", "堂", "篇", "題", "题", "歲", "岁",
     # mass / length / volume
     "公噸", "噸", "吨", "公斤", "公克", "克", "毫克", "公里", "公尺", "公分", "毫米",
     "英里", "英尺", "公升", "升", "毫升", "立方公尺", "平方公尺", "坪", "畝", "亩",
@@ -867,6 +881,14 @@ def numbers_with_spans(text: str) -> tuple[str, list[tuple[str, str, int, int]]]
             continue
         value = _cjk_numeral_value(m.group(1))
         if value is None:
+            continue
+        # 「幾十年」「數百家」「三十多年」「十餘次」 are approximations, not the
+        # figures 10, 100, 30 and 10; read as those, 「過去幾十年」 was looked up
+        # as 10 年 (37-23).
+        if (
+            normalized[max(0, m.start(1) - 1):m.start(1)] in _APPROXIMATE_BEFORE
+            or normalized[m.end(1):m.end(1) + 1] in _APPROXIMATE_AFTER
+        ):
             continue
         suffix = _unit_after(normalized, m.end(1))
         # A lone 一/兩/三 with no unit after it is almost always a word, not a

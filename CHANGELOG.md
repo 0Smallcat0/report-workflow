@@ -16,6 +16,7 @@ Found rewriting a Chinese course report (2026-11-28). Opt-in or bug fixes only.
 - DOCX: docProps no longer carry the template's statistics (TotalTime 6, Words 83, 「Microsoft Word 12.0.0」); an empty core title and author are filled from the front matter. The author and affiliation lines under the title use the Author style (centred) instead of First Paragraph. A template's style samples (「Title」「Subtitle」「Author」 in pandoc's reference document) are no longer reported as template content the report lost.
 - Shipped template: Title, Heading 1 and Heading 2 name Times New Roman without a competing theme font, so headings' Latin text matches the body in Word.
 - Visual check: a `pdftoppm.cmd` shim whose target was removed (a Poppler upgrade) falls back to any installed WinGet Poppler, newest first; with none, the skip reason names the shim, the missing path and the fix.
+- FE/FS: 段、級、隻、堂、篇、題、歲 are counting units, so 「四段」 states a claim's 「4 段」. An approximate Chinese count — 「二三十年」「幾十年」「三十多年」「十餘次」 — is no longer read as one number (「幾十年」 was 10 年, 「二三十年」 was 30 年).
 - MCP server: with mcp 2.x installed it starts on `MCPServer` (FastMCP's new name) instead of exiting; the extra still pins `mcp<2`.
 - REGISTER_GATE: 「記住一句話：」「留下一句話：」 (a quotation introduced by a verb) is no longer a blog connective; 「一句話：」 opening a clause still is.
 

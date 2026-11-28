@@ -296,5 +296,44 @@ class BrokenToolShimIsNamed(unittest.TestCase):
             self.assertIn("does not exist", problem)
 
 
+class FsReadsChineseNumeralsInTheProse(unittest.TestCase):
+    """37-23: claim 「4 段」, sentence 「四段」, FS blocked it.
+
+    The prose is Chinese and writes small counts in characters; the claim
+    matrix writes digits. The only way through was to put Arabic digits into
+    the student's sentence or take the figure out of the claim. An approximate
+    count — 「二三十年」「幾十年」 — is not one number and still does not match.
+    """
+
+    def _verdict(self, claim_text, sentence):
+        from report_workflow.nodes.factuality_check import run_factuality_check_fs
+
+        matrix = {"claims": [{
+            "claim_id": "c1", "claim_text": claim_text, "claim_type": "factual",
+            "status": "supported", "evidence_ids": ["E1"],
+        }]}
+        return run_factuality_check_fs(sentence + " [CITE:E1]。", matrix)[0]
+
+    def test_a_chinese_count_states_the_claimed_digit(self):
+        for claim, sentence in (
+            ("測試策略分為 4 段。", "整套測試策略分為四段"),
+            ("危害分為 4 級。", "危害分為四級"),
+            ("一個致癌性試驗要用 12 隻動物。", "一個致癌性試驗要用十二隻動物"),
+            ("審查要 120 天。", "審查要一百二十天"),
+        ):
+            with self.subTest(sentence=sentence):
+                verdict = self._verdict(claim, sentence)
+                self.assertEqual(verdict["status"], "verified", verdict["reason"])
+
+    def test_an_approximate_count_is_not_read_as_one_number(self):
+        for claim, sentence in (
+            ("替代方法已發展 20 年。", "替代方法已發展二三十年"),
+            ("替代方法已發展 10 年。", "替代方法已發展了幾十年"),
+            ("替代方法已發展 30 年。", "替代方法已發展三十多年"),
+        ):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(self._verdict(claim, sentence)["status"], "blocked")
+
+
 if __name__ == "__main__":
     unittest.main()
