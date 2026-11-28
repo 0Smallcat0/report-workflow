@@ -235,7 +235,13 @@ def _blank(text: str, pattern: re.Pattern, keep=None) -> str:
     return pattern.sub(repl, text)
 
 
+#: "[01:29:43]" opens each line of a transcript: when it was said, not a figure,
+#: and not part of the words a quotation of it copies.
+_TIMESTAMP_RE = re.compile(r"\[\s*\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?\s*\]")
+
+
 def _mask_non_figures(text: str) -> str:
+    text = _blank(text, _TIMESTAMP_RE)
     text = _blank(text, _CROSS_REFERENCE_RE)
     text = _blank(text, _CJK_CROSS_REFERENCE_RE)
     return _blank(text, _IDENTIFIER_RE, keep=lambda token: bool(_CHEMICAL_RE.match(token)))
@@ -317,6 +323,24 @@ class DraftSentence:
     quotes: list[str]
     latin_terms: list[str]
     cjk_terms: list[str]
+    #: The CJK magnitude written after a figure: 10**4 for "6,700 萬".
+    scales: dict[tuple[str, str], int] = field(default_factory=dict)
+
+
+#: "6,700 萬" and "6.7 千萬" are one amount. The reader takes the digits and
+#: leaves the magnitude in the words, so the two are compared with it put back.
+_CJK_MAGNITUDES = {
+    "千萬": 10**7, "千万": 10**7, "百萬": 10**6, "百万": 10**6, "十萬": 10**5, "十万": 10**5,
+    "萬": 10**4, "万": 10**4, "千億": 10**11, "千亿": 10**11, "百億": 10**10, "百亿": 10**10,
+    "十億": 10**9, "十亿": 10**9, "億": 10**8, "亿": 10**8,
+}
+_CJK_MAGNITUDE_RE = re.compile(r"[ \t]*(" + "|".join(sorted(_CJK_MAGNITUDES, key=len, reverse=True)) + ")")
+
+
+def cjk_scale(text: str, end: int) -> int:
+    """The magnitude written right after the figure ending at ``end``; 1 when none is."""
+    match = _CJK_MAGNITUDE_RE.match(text, end)
+    return _CJK_MAGNITUDES[match.group(1)] if match else 1
 
 
 def checkable_sentences(paragraphs: list[str]) -> tuple[list[DraftSentence], int]:
@@ -332,9 +356,15 @@ def checkable_sentences(paragraphs: list[str]) -> tuple[list[DraftSentence], int
                 body = body[:start] + " " * (end - start) + body[end:]
             body = _strip_citations(body)
             figures: list[tuple[str, str]] = []
-            for figure in _extract_numbers_with_unit(_mask_non_figures(_normalize_for_numbers(body))):
+            scales: dict[tuple[str, str], int] = {}
+            read, spans = numbers_with_spans(_mask_non_figures(_normalize_for_numbers(body)))
+            for number, unit, _start, end in spans:
+                figure = (number, unit)
                 if figure not in figures:
                     figures.append(figure)
+                    scale = cjk_scale(read, end)
+                    if scale != 1:
+                        scales[figure] = scale
             if not figures and not quotes:
                 others += 1
                 continue
@@ -346,6 +376,7 @@ def checkable_sentences(paragraphs: list[str]) -> tuple[list[DraftSentence], int
                 quotes=[phrase for phrase, _s, _e in quotes],
                 latin_terms=latin,
                 cjk_terms=cjk,
+                scales=scales,
             ))
     return picked, others
 
@@ -388,7 +419,7 @@ class Reading:
         normalized, figures = numbers_with_spans(masked)
         if len(normalized) != len(text):
             text = normalized
-        squashed, offsets = _squash(text)
+        squashed, offsets = _squash(_blank(text, _TIMESTAMP_RE))
         prefix = [0] * (len(text) + 1)
         position = 0
         for index in range(len(text)):
@@ -603,6 +634,27 @@ def states(claim_number: str, source_number: str) -> bool:
     return abs(claimed - stated) <= 0.5 * 10 ** -places + 1e-9 * max(1.0, abs(claimed))
 
 
+def states_amount(claim_number: str, claim_scale: int, source_number: str, source_scale: int) -> bool:
+    """``states``, with the magnitude each side writes after its digits put back.
+
+    "6,700 萬" is 6.7 千萬. Where only one side writes a magnitude the other may
+    carry it in a table heading, so the digits alone are compared as well.
+    """
+    if claim_scale == source_scale or (claim_scale == 1 or source_scale == 1) and states(claim_number, source_number):
+        return states(claim_number, source_number)
+    try:
+        claimed = _normalize_number_str(claim_number) * claim_scale
+        stated = _normalize_number_str(source_number) * source_scale
+    except ValueError:
+        return False
+    claim_step = 10.0 ** -_decimal_places(claim_number) * claim_scale
+    source_step = 10.0 ** -_decimal_places(source_number) * source_scale
+    slack = 1e-9 * max(1.0, abs(claimed))
+    if claim_step < source_step:
+        return abs(claimed - stated) <= slack
+    return abs(claimed - stated) <= 0.5 * claim_step + slack
+
+
 @dataclass
 class Location:
     source: Source
@@ -675,13 +727,17 @@ def check_figure(number: str, unit: str, sentence: DraftSentence, sources: list[
     best: tuple[int, Location, list[str], bool] | None = None
     elsewhere: Location | None = None
     distinctive = _significant_digits(number) >= DISTINCTIVE_DIGITS
+    scale = sentence.scales.get((number, unit), 1)
     for source in sources:
         terms = _terms_for(sentence, source)
         all_terms = sentence.latin_terms + (sentence.cjk_terms if source.has_cjk else [])
         for page in source.pages:
             for reading in page.readings:
                 for source_number, source_unit, start, end in reading.figures:
-                    if not states(number, source_number) or not unit_supports(unit, source_unit):
+                    source_scale = cjk_scale(reading.text, end)
+                    if not states_amount(number, scale, source_number, source_scale):
+                        continue
+                    if not unit_supports(unit, source_unit):
                         continue
                     window = reading.window(start, end)
                     location = Location(source, page.number, reading, start, end)

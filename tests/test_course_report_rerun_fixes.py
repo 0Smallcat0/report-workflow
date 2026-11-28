@@ -337,3 +337,58 @@ class FsReadsChineseNumeralsInTheProse(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+TRANSCRIPT = """# 逐字稿
+
+[00:32:16] 這樣你的實驗在
+[00:32:17] 就算在一般的行情
+[00:32:22] 要 200 萬美金
+[00:32:25] 所以算起來是 6.7 千萬台幣
+[00:32:28] 你尤其可以去思考一下
+[01:29:40] 我們跟廠商說
+[01:29:43] 就算你初步認為它很安全
+[01:29:46] 你沒有實驗數據去支持
+[01:29:48] 也依法不符
+[01:29:52] 過去幾十年化學品幾乎都做過動物實驗
+"""
+
+
+class CheckDraftReadsATimestampedTranscript(unittest.TestCase):
+    """37-23: three sentences of the finished report came back NOT_FOUND against the transcript they quote."""
+
+    def check(self, sentence):
+        import tempfile
+        from pathlib import Path
+
+        from report_workflow.draft_check import check_draft, load_source
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "transcript.md"
+            path.write_text(TRANSCRIPT, encoding="utf-8")
+            results, _others = check_draft([sentence], [load_source(path)])
+        return results
+
+    def test_a_figure_in_wan_matches_the_same_figure_in_qian_wan(self):
+        results = self.check("老師說，一個致癌性的動物實驗一般行情要 200 萬美金，換算約 6,700 萬台幣。")
+        self.assertEqual(["found"], [r.status for r in results], [i.message for r in results for i in r.items])
+
+    def test_a_different_amount_in_another_magnitude_is_still_not_found(self):
+        results = self.check("老師說，一個致癌性的動物實驗一般行情要 200 萬美金，換算約 6,800 萬台幣。")
+        self.assertEqual(["not_found"], [r.status for r in results])
+
+    def test_an_approximate_span_of_decades_is_not_a_figure(self):
+        from report_workflow.draft_check import checkable_sentences
+
+        picked, _others = checkable_sentences(["老師說，過去幾十年化學品幾乎都做過動物實驗。"])
+        self.assertEqual([], [s.figures for s in picked if s.figures])
+
+    def test_a_quotation_across_timestamped_lines_is_found(self):
+        results = self.check("老師說：「就算你初步認為它很安全，你沒有實驗數據去支持，也依法不符」。")
+        self.assertEqual(["found"], [r.status for r in results], [i.message for r in results for i in r.items])
+
+    def test_timestamps_are_not_figures_of_the_source(self):
+        from report_workflow.draft_check import Reading
+
+        reading = Reading.of("[01:29:43] 就算你初步認為它很安全\n[0:32:24] 要 200 萬美金")
+        self.assertEqual(["200"], [figure[0] for figure in reading.figures])
