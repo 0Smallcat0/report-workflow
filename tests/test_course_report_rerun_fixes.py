@@ -43,5 +43,32 @@ class NoReferencesAlsoDropsInTextCitations(unittest.TestCase):
         self.assertTrue(all(entry["resolved"] for entry in audit))
 
 
+class SpaceAfterUrlSurvivesCitationCleanup(unittest.TestCase):
+    """37-05: 「https://github.com/x/fourbar ，」 lost its space.
+
+    The space is the author's: it ends the link before the full-width comma.
+    The cleanup that removes a space a vanished citation leaves before 。 also
+    took this one, and the delivered text differed from the reviewed source.
+    """
+
+    _ROW = {
+        "evidence_id": "E2",
+        "source_id": "S2",
+        "content": "release v1.1.2",
+        "source_role": "internal_project_source",
+        "source_file_name": "release.md",
+    }
+
+    def test_space_between_url_and_fullwidth_comma_is_kept(self):
+        draft = "原始碼公開在 https://github.com/x/fourbar ，程式包在 https://github.com/x/fourbar/releases [CITE:E2]。\n"
+        resolved, *_ = resolve_citations_publication(draft, [dict(self._ROW)], [])
+        self.assertIn("https://github.com/x/fourbar ，", resolved)
+        self.assertIn("https://github.com/x/fourbar/releases 。", resolved)
+
+    def test_space_left_by_a_vanished_citation_is_still_removed(self):
+        resolved, *_ = resolve_citations_publication("價格週期支配 [CITE:E2]。\n", [dict(self._ROW)], [])
+        self.assertEqual(resolved.strip(), "價格週期支配。")
+
+
 if __name__ == "__main__":
     unittest.main()

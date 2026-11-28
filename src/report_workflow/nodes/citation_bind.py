@@ -1219,6 +1219,12 @@ def _load_jsonl(path: Optional[str]) -> list[dict]:
     return rows
 
 
+#: Whitespace before closing punctuation, with the URL (if any) it follows.
+_SPACE_BEFORE_PUNCT_RE = re.compile(
+    r"(https?://[^\s<>()（）「」]+)?([ \t　]+)([,.;:，。；：、！？）」』])"
+)
+
+
 def resolve_citations_publication(
     merged_md: str,
     evidence_ledger: list[dict],
@@ -1487,7 +1493,13 @@ def resolve_citations_publication(
     # Full-width punctuation was missing from this cleanup, so a Chinese
     # sentence whose citation resolved to nothing shipped as "...價格週期支配 。"
     # — a space wedged before the period, visible in the delivered document.
-    resolved_md = re.sub(r"[ \t　]+([,.;:，。；：、！？）」』])", r"\1", resolved_md)
+    # A space after a URL is kept: it is what ends the link before the
+    # punctuation (37-05 shipped 「…/fourbar，」 where the reviewed source had
+    # 「…/fourbar ，」), and a viewer would otherwise fold the comma into the
+    # address.
+    resolved_md = _SPACE_BEFORE_PUNCT_RE.sub(
+        lambda m: m.group(0) if m.group(1) else m.group(3), resolved_md
+    )
     return resolved_md, new_audit, literature_refs, internal_trace_refs, source_trace_refs
 
 
