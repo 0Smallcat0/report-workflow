@@ -378,8 +378,9 @@ def prepare_workflow(
             DFKai-SB. Unset keeps the template's own choice.
         toc: ``False`` leaves the table of contents out of the rendered
             document; unset or ``True`` keeps it.
-        references: ``False`` leaves the list of references out of the
-            rendered document.
+        references: ``False`` leaves the list of references, and the in-text
+            (Author, Year) citations that point into it, out of the rendered
+            document.
         title_break: ``False`` starts the body right under the title block
             instead of on a new page (only without a table of contents).
     """
@@ -586,6 +587,8 @@ def render_workflow(
             into the run's spec so later re-renders keep the same template.
         cjk_font: East Asian font name (e.g. 標楷體); persists in the spec.
         toc: ``False`` drops the table of contents; ``True`` restores it.
+        references: ``False`` drops the reference list and the in-text
+            citations that point into it; ``True`` restores both.
     """
     state = ReportState.resume(job_id, workspace_root=workspace_root)
     if reference_docx:
@@ -594,17 +597,23 @@ def render_workflow(
         state.spec["cjk_font"] = str(cjk_font).strip()
     if toc is False:
         state.spec["toc"] = False
-    if references is False:
-        state.spec["references"] = False
-    if title_break is False:
-        state.spec["title_break"] = False
     elif toc is True:
         state.spec.pop("toc", None)
-    if references is True:
+    # CITATION_BIND ran in validate with the old setting, so the text already
+    # carries the (Author, Year) markers of a list this render drops; bind
+    # again so ``--no-references`` on render alone means what it says.
+    rebind = (references is False) != (state.spec.get("references") is False) and references is not None
+    if references is False:
+        state.spec["references"] = False
+    elif references is True:
         state.spec.pop("references", None)
-    if title_break is True:
+    if title_break is False:
+        state.spec["title_break"] = False
+    elif title_break is True:
         state.spec.pop("title_break", None)
     _assert_render_ready(state)
+    if rebind:
+        state = run_citation_bind(state)
     return _run_nodes(state, render_nodes())
 
 

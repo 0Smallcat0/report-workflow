@@ -8,6 +8,7 @@ Found rewriting a Chinese course report (2026-11-28). Opt-in or bug fixes only.
 - FE: 1.17×10⁻¹³ and 1.17E-013 are the same number.
 - FE: the match tolerance is relative (1%) with a tiny absolute floor, so 1.17E-12 no longer matches 1.17E-13.
 - Spec `references: false` drops the reference section; `title_break: false` keeps a no-TOC body on the title page (CLI `--no-references`, `--no-title-break`).
+- `references: false` now also drops the in-text (Author, Year) citations that pointed into the dropped list (37-23 shipped 65 of them and deleted them by hand); on `render` alone it binds the citations again. `render --toc` restoring the contents page no longer depends on `title_break`.
 - MCP server: with mcp 2.x installed it starts on `MCPServer` (FastMCP's new name) instead of exiting; the extra still pins `mcp<2`.
 - REGISTER_GATE: 「記住一句話：」「留下一句話：」 (a quotation introduced by a verb) is no longer a blog connective; 「一句話：」 opening a clause still is.
 

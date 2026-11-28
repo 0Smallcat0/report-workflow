@@ -226,7 +226,7 @@ def build_parser() -> argparse.ArgumentParser:
     prepare.add_argument(
         "--no-references",
         action="store_true",
-        help="Leave the list of references out of the rendered document",
+        help="Leave the list of references and the in-text citations out of the rendered document",
     )
     prepare.add_argument(
         "--no-title-break",
@@ -291,7 +291,7 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument(
         "--no-references",
         action="store_true",
-        help="Leave the list of references out of the rendered document",
+        help="Leave the list of references and the in-text citations out of the rendered document",
     )
     render.add_argument(
         "--no-title-break",
@@ -322,7 +322,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--no-references",
         action="store_true",
-        help="Leave the list of references out of the rendered document",
+        help="Leave the list of references and the in-text citations out of the rendered document",
     )
     run.add_argument(
         "--no-title-break",

@@ -1228,8 +1228,14 @@ def resolve_citations_publication(
     table_evidence_ids: list[str] | tuple[str, ...] = (),
     entry_numbers: dict[str, int] | None = None,
     table_pointers: dict[str, str] | None = None,
+    in_text_citations: bool = True,
 ) -> tuple[str, list[dict], list[str], list[str], list[str]]:
     """Resolve [CITE:cite_id] references to publication-ready citations.
+
+    ``in_text_citations=False`` (spec ``references: false``) resolves every
+    literature citation to nothing in the text: a document without a reference
+    list must not carry (Author, Year) markers pointing at one. The audit and
+    the internal trace are unchanged.
 
     Returns:
         - resolved_md: markdown with resolved publication citations
@@ -1340,6 +1346,8 @@ def resolve_citations_publication(
                     replacement = f"[{number}]"
                 else:
                     replacement = _format_in_text_citation(evidence)
+                if not in_text_citations and not replacement.startswith("[Source:"):
+                    replacement = ""
                 # Only a figure the pipeline computed carries a label in the
                 # sentence. A row or a paragraph of the author's own files
                 # states its figure itself, and labelling it put
@@ -1398,6 +1406,8 @@ def resolve_citations_publication(
                     replacement = f"[{number}]"
                 else:
                     replacement = _format_in_text_citation(evidence)
+                if not in_text_citations and not replacement.startswith("[Source:"):
+                    replacement = ""
                 if not replacement:
                     replacement = trace_marker(evidence, cite_id) if _is_computed(evidence) else ""
                 elif _is_computed(evidence):
@@ -1646,6 +1656,9 @@ def run_citation_bind(state: ReportState) -> ReportState:
         table_evidence_ids=_placed_computed_tables(merged_md, evidence_ledger),
         entry_numbers=entry_numbers,
         table_pointers=table_pointers,
+        # ``references: false`` drops the list in DOCX_RENDER; the markers that
+        # point into it go here, or the text cites a list that is not there.
+        in_text_citations=state.spec.get("references") is not False,
     )
 
     # ------------------------------------------------------------------

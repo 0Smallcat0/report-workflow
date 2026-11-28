@@ -2121,7 +2121,8 @@ def run_docx_render(state: ReportState) -> ReportState:
     )
     if state.spec.get("references") is False:
         # ``references: false``: a course report that is not to carry a list of
-        # references (the owner's template has none). Nothing is cited in the text.
+        # references (the owner's template has none). CITATION_BIND already
+        # resolved the in-text (Author, Year) markers to nothing.
         pub_ref_md = ""
     if pub_ref_md.strip():
         md_content = _insert_before_appendices(md_content, pub_ref_md)
