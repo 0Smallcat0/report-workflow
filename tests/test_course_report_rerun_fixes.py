@@ -392,3 +392,31 @@ class CheckDraftReadsATimestampedTranscript(unittest.TestCase):
 
         reading = Reading.of("[01:29:43] 就算你初步認為它很安全\n[0:32:24] 要 200 萬美金")
         self.assertEqual(["200"], [figure[0] for figure in reading.figures])
+
+
+class CustomProfileTakesTheSectionsTheReportHas(unittest.TestCase):
+    """37-23 / 37-05: a course report has 前言、課程內容、心得; custom demanded an abstract, methods and references."""
+
+    def blueprint(self):
+        import yaml
+
+        from report_workflow.nodes.blueprint_plan import BLUEPRINTS_DIR
+
+        return yaml.safe_load((BLUEPRINTS_DIR / "custom.yaml").read_text(encoding="utf-8"))
+
+    def test_an_outline_of_three_retitled_sections_is_accepted(self):
+        from report_workflow.nodes.section_contract import validate_required_outline_sections
+
+        validate_required_outline_sections(self.blueprint(), {
+            "introduction": {"title": "一、前言"},
+            "results": {"title": "二、課程內容"},
+            "discussion": {"title": "三、心得", "voice": "first_person"},
+        })
+
+    def test_the_outline_brief_still_shows_the_sections_to_choose_from(self):
+        from report_workflow.nodes.agent_tasks import outline_brief_section_ids
+
+        shown = outline_brief_section_ids(self.blueprint())
+        self.assertIn("introduction", shown)
+        self.assertIn("discussion", shown)
+        self.assertNotIn("references", shown)

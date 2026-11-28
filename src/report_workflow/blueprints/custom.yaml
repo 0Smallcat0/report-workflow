@@ -1,5 +1,10 @@
 name: custom
-description: Hybrid academic/work report format
+description: User-defined report format
+
+# Every section is optional: an outline plans the sections the report has
+# (a course report: introduction, results, discussion) and sets each one's
+# "title" to the heading the assignment uses. The order below is the order
+# they print in.
 
 # Front matter for hybrid reports (follows academic standards when abstract/references present)
 front_matter:
@@ -27,49 +32,49 @@ sections:
     section_id: abstract
     title: Abstract
     title_zh: 摘要
-    required: true
+    required: false
     section_type: abstract
     order: 1
   introduction:
     section_id: introduction
     title: Introduction
     title_zh: 緒論
-    required: true
+    required: false
     section_type: introduction
     order: 2
   methods:
     section_id: methods
     title: Methods
     title_zh: 方法
-    required: true
+    required: false
     section_type: methods
     order: 3
   results:
     section_id: results
     title: Results
     title_zh: 結果
-    required: true
+    required: false
     section_type: results
     order: 4
   discussion:
     section_id: discussion
     title: Discussion
     title_zh: 討論
-    required: true
+    required: false
     section_type: discussion
     order: 5
   recommendations:
     section_id: recommendations
     title: Recommendations
     title_zh: 建議事項
-    required: true
+    required: false
     section_type: recommendations
     order: 6
   references:
     section_id: references
     title: References
     title_zh: 參考文獻
-    required: true
+    required: false
     section_type: references
     order: 7
   appendix:

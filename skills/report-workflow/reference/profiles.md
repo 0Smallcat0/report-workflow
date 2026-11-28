@@ -46,6 +46,28 @@ For `custom`, choose one dominant report convention from the prompt and source
 material, then use any secondary conventions only as supporting cues. Do not
 blend every built-in profile into one report shape.
 
+Every `custom` section is optional: the outline plans only the sections the
+report has, and they print in blueprint order (abstract, introduction, methods,
+results, discussion, recommendations, appendix).
+
+### Course reports (class notes, reflections, assignments)
+
+There is no course profile; a course report runs under `custom`:
+
+1. `start_report(report_profile="custom", ...)`. When the assignment asks for
+   no citations and no reference list, pass `references=False` (CLI
+   `--no-references`): both the in-text (Author, Year) citations and the list
+   are left out. With no contents page and no cover, pass `title_break=False`
+   (`--no-title-break`) so the body starts under the title.
+2. `claim_matrix.json`: every claim carries `claim_role`. Mark the course
+   content `supporting`, and at most three claims (what the report says
+   overall) `primary`. `background` claims go to the appendix by default.
+3. `outline.json`: map the assignment's sections onto blueprint ids in their
+   printed order and set each `"title"` to the assignment's heading, e.g.
+   `introduction` 「一、前言」, `results` 「二、課程內容」, `discussion`
+   「三、心得」. A reflection section written as 「我覺得…」 sets
+   `"voice": "first_person"`; the other sections keep the impersonal register.
+
 ## Admissions Profiles
 
 For admissions profiles, pass explicit `project_identity` when the report must

@@ -644,6 +644,10 @@ def outline_brief_section_ids(blueprint: dict) -> list[str]:
         required = list(blueprint.get("required_sections")
                         or blueprint.get("section_order") or [])
     order = blueprint.get("section_order") or []
+    if not required and sections:
+        # custom: every section is optional. Show the ones an outline can plan,
+        # not an empty shape.
+        required = [sid for sid in order if sid not in {"cover", "references", "appendix"}]
     return sorted(required, key=lambda sid: order.index(sid) if sid in order else len(order))
 
 
@@ -1475,6 +1479,17 @@ the ledger and never appear in this window.)
         and state.spec.get("task_intent") != "revise_existing"
         else ""
     )
+    blueprint_sections = (state.plan.get("blueprint") or {}).get("sections") or {}
+    optional_sections_rule = (
+        "\n- Every section of this profile is optional: plan only the sections the report has "
+        "(a course report: `introduction`, `results`, `discussion`), leave the others out, and "
+        "set each planned section's `\"title\"` to the heading the assignment uses. They print "
+        "in blueprint order."
+        if blueprint_sections and not any(
+            isinstance(sec, dict) and sec.get("required", False) for sec in blueprint_sections.values()
+        )
+        else ""
+    )
     outline_task = f"""# 02 Outline Plan
 
 ## Inputs
@@ -1519,7 +1534,7 @@ Use this deterministic chart-selection guidance when deciding `figure_ids` and f
 - Assign every claim to at least one non-reference/non-appendix section.
 - Use only section IDs defined by the blueprint. When the user's form fixes a chapter name, set that section's `"title"`; it replaces the blueprint heading.
 - Use only claim IDs from `claim_matrix.json`.
-{results_mode_rule}{thesis_rule}{front_matter_rule}
+{results_mode_rule}{thesis_rule}{front_matter_rule}{optional_sections_rule}
 - The outline should create a real argument path: problem/gap/objective before methods, results before interpretation, and limitations before conclusion.
 - Account for every built table listed above: place it, or waive it by name with a reason.
 """
