@@ -1165,6 +1165,31 @@ def _warn_on_implausible_source_count(
     )
 
 
+_LETTER = re.compile(r"[^\W\d_]")
+
+
+def is_noise_block(block: dict) -> bool:
+    """Whether a parsed block is page furniture rather than something said.
+
+    Short blocks are stray page numbers and rules. A heading is never that kind
+    of noise — the parser already decided what it is — and Chinese headings sit
+    under any length floor by construction: "## 待辦追蹤" is seven characters
+    where "## Action Items" is fifteen.
+
+    The floor used to be ten characters for everything else, and it dropped
+    real records with it: a build log's 「exit 0」 never reached the ledger, so
+    the claim that the self-test exited cleanly had nothing to cite (37-05,
+    2026-11-28). A short block is noise only when it has no letter in it at
+    all — 「12」, 「---」, 「• 3」 — which is what the floor was for.
+    """
+    content = str(block.get("content") or "").strip()
+    if not content:
+        return True
+    if block.get("block_type") == "heading":
+        return False
+    return len(content) < 10 and not _LETTER.search(content)
+
+
 def run_evidence_normalize(state: ReportState) -> ReportState:
     """T7: EVIDENCE_NORMALIZE - compute provenance scores and create evidence ledger.
 
@@ -1239,15 +1264,7 @@ def run_evidence_normalize(state: ReportState) -> ReportState:
             content_occurrences[block_content] = content_occurrences.get(block_content, 0) + 1
             block = {**block, "content_occurrence": content_occurrences[block_content]}
             content = block.get("content", "")
-            # The ten-character floor filters stray page numbers and rules.
-            # A heading is never that kind of noise — the parser already
-            # decided what it is — and Chinese headings sit under the floor
-            # by construction: "## 待辦追蹤" is seven characters where
-            # "## Action Items" is fifteen. The same minutes therefore kept
-            # their structure in English and lost it in Chinese, taking with
-            # them the words that said an item had not happened yet.
-            is_heading = block.get("block_type") == "heading"
-            if not content or (len(content.strip()) < 10 and not is_heading):
+            if is_noise_block(block):
                 continue
 
             # Fix #4: Enforce required fields — empty content is a hard block

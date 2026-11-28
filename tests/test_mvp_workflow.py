@@ -2401,7 +2401,7 @@ class ShortHeadingEvidenceTests(unittest.TestCase):
         import os
 
         from report_workflow.parsers.semi_structured_parser import parse_markdown
-        from report_workflow.nodes.evidence_normalize import _expanded_blocks
+        from report_workflow.nodes.evidence_normalize import _expanded_blocks, is_noise_block
 
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, name)
@@ -2410,11 +2410,9 @@ class ShortHeadingEvidenceTests(unittest.TestCase):
             blocks = parse_markdown(path)["blocks"]
         kept = []
         for block in _expanded_blocks(blocks):
-            content = block.get("content", "")
-            is_heading = block.get("block_type") == "heading"
-            if not content or (len(content.strip()) < 10 and not is_heading):
+            if is_noise_block(block):
                 continue
-            kept.append(content.strip())
+            kept.append(block.get("content", "").strip())
         return kept
 
     def test_short_chinese_headings_survive(self):
@@ -2432,6 +2430,15 @@ class ShortHeadingEvidenceTests(unittest.TestCase):
     def test_genuine_noise_is_still_dropped(self):
         kept = self._evidence_contents("# Project Minutes\n\n12\n\n---\n\nok\n")
         self.assertNotIn("12", kept)
+        self.assertNotIn("---", kept)
+
+    def test_a_short_record_line_is_evidence(self):
+        """37-05: a build log's 「exit 0」 was dropped, so the claim had nothing to cite."""
+        kept = self._evidence_contents(
+            "# 重新建置紀錄\n\n## 建置結果執行 --selftest 的結束碼\n\nexit 0\n\n"
+            "## 該次自我測試的結果檔最後一行\n\nALL PASSED (131 checks)\n"
+        )
+        self.assertIn("exit 0", kept)
 
 
 class ChineseQuotationTests(unittest.TestCase):
