@@ -51,7 +51,13 @@ REGISTER_PATTERNS: list[tuple[str, str, str]] = [
     ),
     (
         "blog connective",
-        r"(要一句話|要一句话|[一二三四五六七八九十]句話[:：]|[一二三四五六七八九十]句话[:：]"
+        # 「一句話：」 is a blog connective only where it opens a clause (line
+        # start, after punctuation or markup, or after 總結/總之). As the object
+        # of a verb -- 「記住一句話：」「留下一句話：」 -- it introduces a quotation,
+        # and blocking it refused a course report's own sentence (37-23).
+        r"(要一句話|要一句话"
+        r"|(?:^|(?<=[\s，。；！？、:：,.;!?（(「『*•\-#>|])|(?<=總結)|(?<=总结)|(?<=總之)|(?<=总之))"
+        r"[一二三四五六七八九十]句[話话][:：]"
         r"|先講清楚|先讲清楚|說白了|说白了|老實說|老实说)"
         r"|\b(?:in a nutshell|long story short|let'?s be honest)\b",
         "drop the connective and state the point",

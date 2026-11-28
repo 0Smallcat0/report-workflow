@@ -22,6 +22,9 @@ FROM_A_DELIVERED_DOCUMENT: tuple[tuple[str, str], ...] = (
     ("這條是因為第一版差點用錯欄位。", "development-process confession"),
     ("| 離場條件 | ❌ 二十個格子全部比固定持有差 |", "emoji"),
     ("要一句話：能提高的是買什麼。", "blog connective"),
+    ("一句話：能提高的是買什麼。", "blog connective"),
+    ("總結一句話：能提高的是買什麼。", "blog connective"),
+    ("結果很清楚，一句話：能提高的是買什麼。", "blog connective"),
     ("At first I mislabelled the column, then corrected it.", "development-process confession"),
 )
 
@@ -33,6 +36,10 @@ MUST_SURVIVE: tuple[str, ...] = (
     "滯後 60 分鐘、持有 5 交易日時，固定持有的單筆平均淨收益為 0.98 個百分點。",
     "The residual bucket holds information this round did not isolate.",
     "```\nprint('我')\n```",
+    # 37-23 (2026-11-28): 「一句話：」 as the object of a verb introduces a
+    # quotation, not a blog-style summary; the gate refused a course report.
+    "這堂課讓人記住一句話：「替代方法不是為了省錢。」",
+    "講者最後留下一句話：動物實驗要有正當理由。",
 )
 
 
