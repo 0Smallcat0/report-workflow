@@ -321,6 +321,7 @@ def _structured_front_matter_from_spec(spec: dict) -> dict:
         "title",
         "short_title",
         "author_block",
+        "author",
         "affiliation_block",
         "correspondence",
         "keywords",
@@ -443,7 +444,7 @@ def _build_front_matter(state: ReportState) -> dict:
     # was a new run.
     outline_front_matter = (state.plan.get("outline") or {}).get("front_matter")
     if isinstance(outline_front_matter, dict):
-        for field in ("title", "author_block", "affiliation_block", "correspondence", "keywords"):
+        for field in ("title", "author", "author_block", "affiliation_block", "correspondence", "keywords"):
             value = outline_front_matter.get(field)
             if value and not structured_front_matter.get(field):
                 structured_front_matter[field] = (

@@ -747,8 +747,38 @@ def _normalize_doc_properties(docx_path: str, title: str = "", creator: str = ""
                         node = etree.SubElement(root, f"{{{dc}}}{local}")
                     # python-docx's own default core part says "Title" and
                     # "Author"; those are as empty as a blank element.
-                    if (node.text or "").strip() in {"", "Title", "Author"}:
+                    if (node.text or "").strip() in {"", "Title", "Author", "python-docx"}:
                         node.text = value
+                data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+            out.writestr(item, data)
+    tmp.replace(docx_path)
+
+
+def _creator_name(front_matter: dict) -> str:
+    """Prefer an explicit author; otherwise extract a trailing CJK name after a student ID."""
+    author = str(front_matter.get("author") or "").strip()
+    if author:
+        return author
+    block = str(front_matter.get("author_block") or "").strip()
+    match = re.search(r"\b[A-Za-z]\d{5,}\s+([\u3400-\u9fff]{2,4})\s*$", block)
+    return match.group(1) if match else block
+
+
+def _apply_document_language(docx_path: str, language: str) -> None:
+    """Set the East Asian proofing language, leaving East Asian font names intact."""
+    if language != "zh":
+        return
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    tmp = Path(str(docx_path) + ".language.tmp")
+    with zipfile.ZipFile(docx_path) as source, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as out:
+        for item in source.infolist():
+            data = source.read(item.filename)
+            if item.filename in {"word/styles.xml", "word/document.xml"} or re.fullmatch(
+                r"word/(?:header|footer)\d*\.xml", item.filename
+            ):
+                root = etree.fromstring(data)
+                for lang in root.iter(f"{{{w}}}lang"):
+                    lang.set(f"{{{w}}}eastAsia", "zh-TW")
                 data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
             out.writestr(item, data)
     tmp.replace(docx_path)
@@ -2352,18 +2382,20 @@ def run_docx_render(state: ReportState) -> ReportState:
         cjk_font = str(state.spec.get("cjk_font") or "").strip()
         if cjk_font:
             _apply_cjk_font(str(final_docx_path), cjk_font)
+        _apply_document_language(str(final_docx_path), detect_document_language(md_content))
         front_matter = state.plan.get("front_matter") or {}
         if has_front_matter:
             _style_front_matter_title(str(final_docx_path), front_matter.get("title", ""))
             _style_front_matter_bylines(str(final_docx_path), front_matter)
         _normalize_doc_properties(
-            str(final_docx_path), front_matter.get("title", ""), front_matter.get("author_block", "")
+            str(final_docx_path), front_matter.get("title", ""), _creator_name(front_matter)
         )
     if record_md.strip():
         record_path = _render_calculation_record(
             record_md, run_dir, _resolve_reference_doc(state.spec) if used_pandoc else None, used_pandoc
         )
         if record_path:
+            _apply_document_language(str(record_path), detect_document_language(record_md))
             if str(state.spec.get("cjk_font") or "").strip():
                 _apply_cjk_font(str(record_path), str(state.spec["cjk_font"]))
             state.output["calculation_record_docx_path"] = str(record_path)
