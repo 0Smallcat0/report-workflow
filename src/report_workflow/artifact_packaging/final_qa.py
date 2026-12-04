@@ -75,6 +75,7 @@ def _build_final_qa_summary_md(summary: dict) -> str:
         (
             f"- Engineering audit: {engineering['status']} "
             f"({engineering['warning_count']} warnings, {engineering['table_evidence_count']} table evidence units)"
+            + (f" — {engineering.get('reason', 'not run')}" if engineering['status'] == 'missing' else "")
         ),
         (
             f"- Template style: {template_style['status']} "
@@ -196,7 +197,7 @@ def build_final_qa_summary(state: ReportState, run_dir: Path) -> dict[str, str]:
     # that toolchain ran says nothing about the document, so it is reported and
     # not aggregated; `strict_visual_render_check` still hard-blocks inside the
     # check itself for anyone who does want it enforced.
-    render_issues = _render_issue_list(post_render_validate, layout)
+    render_issues = list(dict.fromkeys(_render_issue_list(post_render_validate, layout) + post_render_validate.get("warnings", [])))
     render_counts = layout.get("counts", {}) if isinstance(layout.get("counts"), dict) else {}
     render_status = "failed" if (
         _check_status(post_render_validate) == "failed"
@@ -273,6 +274,7 @@ def build_final_qa_summary(state: ReportState, run_dir: Path) -> dict[str, str]:
         },
         "engineering_audit": {
             "status": _check_status(engineering, engineering_issue_count),
+            "reason": ("not produced; the audit is optional and runs only when requested" if not engineering else ""),
             "warning_count": engineering_warning_count,
             "issue_count": engineering_issue_count,
             "info_count": int(engineering.get("info_count", 0) or 0),

@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import json
 import re
+import zipfile
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
 from docx import Document
+from lxml import etree
 
 from ..errors import QAHardBlockError
 from ..runtime_support import load_jsonl, write_json_artifact
@@ -19,6 +21,45 @@ MAX_FRONT_MATTER_PARAGRAPHS = 8
 MAX_HEADING_ENTRIES = 40
 MAX_TABLE_ENTRIES = 25
 MAX_TABLE_ROW_PREVIEW_CELLS = 8
+
+
+def _layout_warnings(doc: Document, docx_path: str, spec: dict) -> list[str]:
+    """Inspect advisory layout defects without blocking delivery."""
+    warnings = []
+    number = re.compile(r"^\s*(\d+(?:\.\d+)*[.、]?|[一二三四五六七八九十]+、)(?:\s+|(?=[一-鿿]))")
+    seen = set()
+    for para in doc.paragraphs:
+        if not _style_name(para).startswith("Heading"):
+            continue
+        match = number.match(para.text)
+        if not match:
+            continue
+        label = (_style_name(para), match.group(1).rstrip(".、"))
+        if label in seen:
+            warnings.append(f"duplicate heading number {match.group(1)}: {para.text}")
+        seen.add(label)
+        next_match = number.match(para.text[match.end():])
+        ppr = para._p.pPr
+        style_ppr = para.style.element.pPr if para.style is not None else None
+        numbered = ((ppr is not None and ppr.numPr is not None) or
+                    (style_ppr is not None and style_ppr.numPr is not None))
+        if numbered or (next_match and next_match.group(1).rstrip(".、") == match.group(1).rstrip(".、")):
+            warnings.append(f"heading may have duplicated numbering: {para.text}")
+    with zipfile.ZipFile(docx_path) as archive:
+        w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        document = etree.fromstring(archive.read("word/document.xml"))
+        instructions = document.xpath("//*[local-name()='instrText']/text()")
+        if spec.get("toc") is not False and any(re.search(r"\bTOC\b", item, re.I) for item in instructions):
+            has_entries = bool(document.xpath("//*[local-name()='hyperlink' and starts-with(@*[local-name()='anchor'], '_Toc')]"))
+            if not has_entries:
+                warnings.append("table of contents field has no cached entries; update the field in Word before delivery")
+        requested = str(spec.get("cjk_font") or "").strip()
+        if requested:
+            styles = etree.fromstring(archive.read("word/styles.xml"))
+            fonts = sorted({node.get(f"{{{w}}}eastAsia") for node in styles.iter(f"{{{w}}}rFonts") if node.get(f"{{{w}}}eastAsia")})
+            if requested not in fonts:
+                warnings.append(f"requested CJK font {requested!r} is absent from styles.xml; East Asian fonts found: {', '.join(fonts) or 'none'}")
+    return warnings
 
 
 def _docx_text_with_tables(doc: Document) -> str:
@@ -476,6 +517,7 @@ def run_post_render_validate(state: ReportState) -> ReportState:
         "expected_table_count": expected_tables,
         "expected_figure_count": expected_figures,
         "issues": issues,
+        "warnings": _layout_warnings(doc, docx_path, state.spec),
         "status": "passed" if not issues else "failed",
     }
     state.runtime["post_render_validate_report_path"] = write_json_artifact(
