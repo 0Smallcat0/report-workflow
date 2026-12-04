@@ -32,7 +32,9 @@ from .nodes.factuality_check import (
     _normalize_for_numbers,
     _normalize_number_str,
     _normalize_unit,
+    date_spans,
     numbers_with_spans,
+    states_date,
 )
 from .reference_list import _HEADING_RE as _REFERENCES_HEADING_RE
 
@@ -325,6 +327,11 @@ class DraftSentence:
     cjk_terms: list[str]
     #: The CJK magnitude written after a figure: 10**4 for "6,700 萬".
     scales: dict[tuple[str, str], int] = field(default_factory=dict)
+    #: Calendar dates, as written, with (year or None, month, day) and the
+    #: figures they are made of. A date a source states (its text or its file
+    #: name, 「2026-12-04_完整逐字稿.md」) is found as one fact; otherwise its
+    #: figures are looked for like any others.
+    dates: list[tuple[str, tuple[int | None, int, int], list[tuple[str, str]]]] = field(default_factory=list)
 
 
 #: "6,700 萬" and "6.7 千萬" are one amount. The reader takes the digits and
@@ -358,14 +365,21 @@ def checkable_sentences(paragraphs: list[str]) -> tuple[list[DraftSentence], int
             figures: list[tuple[str, str]] = []
             scales: dict[tuple[str, str], int] = {}
             read, spans = numbers_with_spans(_mask_non_figures(_normalize_for_numbers(body)))
-            for number, unit, _start, end in spans:
+            dates = []
+            in_date: set[int] = set()
+            for d_start, d_end, date in date_spans(read):
+                parts = [(n, u) for n, u, start, _e in spans if d_start <= start < d_end]
+                if parts:
+                    dates.append((read[d_start:d_end], date, parts))
+                    in_date.update(index for index, span in enumerate(spans) if d_start <= span[2] < d_end)
+            for number, unit, _start, end in (span for index, span in enumerate(spans) if index not in in_date):
                 figure = (number, unit)
                 if figure not in figures:
                     figures.append(figure)
                     scale = cjk_scale(read, end)
                     if scale != 1:
                         scales[figure] = scale
-            if not figures and not quotes:
+            if not figures and not quotes and not dates:
                 others += 1
                 continue
             latin, cjk = _sentence_terms(_strip_citations(sentence))
@@ -377,6 +391,7 @@ def checkable_sentences(paragraphs: list[str]) -> tuple[list[DraftSentence], int
                 latin_terms=latin,
                 cjk_terms=cjk,
                 scales=scales,
+                dates=dates,
             ))
     return picked, others
 
@@ -908,12 +923,32 @@ class SentenceResult:
         return FOUND if all(item.status == FOUND for item in self.items) else NOT_FOUND
 
 
+def check_date(written: str, date: tuple[int | None, int, int], sources: list[Source]) -> ItemResult | None:
+    """The date found where a source states it, or None when no source does."""
+    for source in sources:
+        for page in source.pages:
+            for reading in page.readings:
+                for start, end, other in date_spans(reading.text):
+                    if (other[1], other[2]) == date[1:] and (date[0] is None or other[0] in (None, date[0])):
+                        return ItemResult("figure", written, FOUND, Location(source, page.number, reading, start, end))
+    for source in sources:
+        if states_date(source.name, date):
+            return ItemResult("figure", written, FOUND, message=f"the date is in the source's file name: {source.name}")
+    return None
+
+
 def check_draft(paragraphs: list[str], sources: list[Source]) -> tuple[list[SentenceResult], int]:
     sentences, others = checkable_sentences(paragraphs)
     results = []
     for sentence in sentences:
         items = [check_quote(quote, sources) for quote in sentence.quotes]
         items += [check_figure(number, unit, sentence, sources) for number, unit in sentence.figures]
+        for written, date, parts in sentence.dates:
+            item = check_date(written, date, sources)
+            if item is not None:
+                items.append(item)
+            else:
+                items += [check_figure(number, unit, sentence, sources) for number, unit in parts]
         results.append(SentenceResult(sentence, items))
     return results, others
 
@@ -1025,7 +1060,9 @@ def write_appendix(
         for item in result.items:
             kind = labels["figure"] if item.kind == "figure" else labels["quote"]
             shown = item.text if item.kind == "figure" else f"“{item.text}”"
-            if item.status == FOUND and item.location is not None:
+            if item.status == FOUND and item.location is None:
+                lines.append(f"- **{kind} {shown}** — {item.message}")
+            elif item.status == FOUND:
                 lines.append(f"- **{kind} {shown}** — {item.location.label()}: “{source_sentence(item.location)}”")
                 if item.figure_only:
                     lines.append(f"  *{labels['figure_only']}*")

@@ -841,13 +841,15 @@ _FIGURE_LABEL_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Calendar dates identify when an event happened; their components are not
-# measurements to compare with evidence. Restrict the month and day so that
-# expressions such as 24/7 remain available to the number reader.
+# A calendar date is one fact, not two or three figures: 「12/4 講者講…」 is
+# supported by evidence (or the evidence's own file name or citation title,
+# 「2026-12-04_完整逐字稿.md」) that states the same day in any spelling. A date
+# nothing states is still read as figures, so a made-up date is still caught.
+# The month and day are restricted so that 24/7 stays two figures.
 _DATE_RE = re.compile(
-    r"(?<!\d)(?:\d{4}[-/](?:0?[1-9]|1[0-2])[-/](?:0?[1-9]|[12]\d|3[01])"
+    r"(?<!\d)(?:\d{4}[-/.](?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])"
     r"|(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])"
-    r"|(?:\d{4}\s*年\s*)?(?:0?[1-9]|1[0-2])\s*月\s*(?:0?[1-9]|[12]\d|3[01])\s*日)(?!\d)"
+    r"|(?:\d{4}\s*年\s*)?(?:0?[1-9]|1[0-2])\s*月\s*(?:0?[1-9]|[12]\d|3[01])\s*[日號号])(?!\d)"
 )
 _FRACTION_CONTEXT_BEFORE_RE = re.compile(
     r"(?:比例|比率|比值|分數|占比|佔比|fraction|ratio|proportion)\s*(?:為|为|是|達|达|約|约|=|:|：|is|of|about|approximately|\s)*$",
@@ -866,6 +868,27 @@ def _date_span(text: str, match: "re.Match[str]") -> bool:
         return True
     before, after = text[max(0, match.start() - 40):match.start()], text[match.end():match.end() + 30]
     return not (_FRACTION_CONTEXT_BEFORE_RE.search(before) or _FRACTION_CONTEXT_AFTER_RE.match(after))
+
+
+def date_spans(text: str) -> list[tuple[int, int, tuple[int | None, int, int]]]:
+    """(start, end, (year or None, month, day)) of each calendar date in ``text``."""
+    found = []
+    for match in _DATE_RE.finditer(text):
+        if not _date_span(text, match):
+            continue
+        parts = [int(part) for part in re.findall(r"\d+", match.group())]
+        year, month, day = (parts if len(parts) == 3 else [None, *parts])
+        found.append((match.start(), match.end(), (year, month, day)))
+    return found
+
+
+def states_date(text: str, date: tuple[int | None, int, int]) -> bool:
+    """Does ``text`` state this day, in any of the spellings date_spans reads?"""
+    year, month, day = date
+    return any(
+        (other[1], other[2]) == (month, day) and (year is None or other[0] in (None, year))
+        for _start, _end, other in date_spans(_normalize_for_numbers(text or ""))
+    )
 
 
 def _in_range_or_bound(text: str, start: int, end: int) -> bool:
@@ -893,7 +916,6 @@ def numbers_with_spans(text: str) -> tuple[str, list[tuple[str, str, int, int]]]
     normalized = _decimal_comma_to_point(_normalize_for_numbers(text))
     normalized = _PRODUCT_SIGN_RE.sub(r"\1\2×\3\4", normalized)
     labels = [m.span() for m in _FIGURE_LABEL_RE.finditer(normalized)]
-    labels.extend(m.span() for m in _DATE_RE.finditer(normalized) if _date_span(normalized, m))
 
     def _in_label(start: int) -> bool:
         return any(a <= start < b for a, b in labels)
@@ -1843,6 +1865,20 @@ def _content_overlap_findings(
 
     # 2. Numeric overlap check — claim numbers must appear in evidence
     claim_read, claim_figures = numbers_with_spans(claim_text)
+    citation = evidence.get("citation") if isinstance(evidence.get("citation"), dict) else {}
+    date_text = " ".join(
+        str(part or "")
+        for part in (evidence_content, evidence.get("source_file_name"), citation.get("title"))
+    )
+    stated_dates = [
+        (start, end)
+        for start, end, date in date_spans(claim_read)
+        if states_date(date_text, date)
+    ]
+    claim_figures = [
+        figure for figure in claim_figures
+        if not any(start <= figure[2] < end for start, end in stated_dates)
+    ]
     claim_numbers = [(number, unit) for number, unit, _start, _end in claim_figures]
     row_pairs = _row_numbers_with_unit(evidence_content)
     row_measured, row_bounded, row_labels = row_pairs if row_pairs else ([], [], [])

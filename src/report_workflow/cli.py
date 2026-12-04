@@ -499,7 +499,9 @@ def _run_check_draft(
               f"{'...' if len(result.sentence.text) > 160 else ''}")
         for item in result.items:
             shown = item.text if item.kind == "figure" else f"\"{item.text[:80]}\""
-            if item.status == FOUND:
+            if item.status == FOUND and item.location is None:
+                print(f"    {shown} — {item.message}")
+            elif item.status == FOUND:
                 where = item.location.label()
                 note = " (figure only: no shared words)" if item.figure_only else ""
                 print(f"    {shown} — {where}{note}: {source_sentence(item.location)[:200]}")
