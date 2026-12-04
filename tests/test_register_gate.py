@@ -68,6 +68,16 @@ class RegisterGateTests(unittest.TestCase):
         self.assertIn("blog connective", issue)
         self.assertIn("state the point", issue)
 
+    def test_issue_identifies_section_and_complete_sentence_without_citations(self):
+        issue = find_register_issues(
+            "# 施政目標\n前句。[CITE:E_123]我設定三個目標。下一句。",
+            section_ids={"施政目標": "objectives"},
+        )[0]
+        self.assertIn("section objectives", issue)
+        self.assertIn("我設定三個目標。", issue)
+        self.assertNotIn("CITE", issue)
+        self.assertIn('"voice": "first_person"', issue)
+
 
 class FirstPersonVoiceTest(unittest.TestCase):
     """A section that declares ``voice: first_person`` may say 我; nothing else changes."""

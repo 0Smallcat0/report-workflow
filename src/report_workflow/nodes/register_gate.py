@@ -118,7 +118,7 @@ def first_person_section_titles(outline: dict | None, blueprint: dict | None = N
     return titles
 
 
-def find_register_issues(markdown: str, first_person_titles: set[str] | frozenset[str] = frozenset()) -> list[str]:
+def find_register_issues(markdown: str, first_person_titles: set[str] | frozenset[str] = frozenset(), section_ids: dict[str, str] | None = None) -> list[str]:
     """Every register violation in the document's own prose, as author-facing text.
 
     Lines under a top-level heading named in ``first_person_titles`` (until the
@@ -127,10 +127,13 @@ def find_register_issues(markdown: str, first_person_titles: set[str] | frozense
     """
     issues: list[str] = []
     voiced_level: int | None = None
+    section_id = ""
     for number, line in _prose_lines(markdown):
         heading = _HEADING.match(line)
         if heading:
             level = len(heading.group(1))
+            if section_ids and _heading_key(heading.group(2)) in section_ids:
+                section_id = section_ids[_heading_key(heading.group(2))]
             if voiced_level is not None and level <= voiced_level:
                 voiced_level = None
             if voiced_level is None and _heading_key(heading.group(2)) in first_person_titles:
@@ -141,10 +144,12 @@ def find_register_issues(markdown: str, first_person_titles: set[str] | frozense
             match = re.search(pattern, line, re.IGNORECASE)
             if not match:
                 continue
-            start = max(0, match.start() - 12)
-            end = min(len(line), match.end() + 12)
+            start = max((line.rfind(c, 0, match.start()) for c in "。！？!?"), default=-1) + 1
+            end = next((i + 1 for i in range(match.end(), len(line)) if line[i] in "。！？!?"), len(line))
+            sentence = re.sub(r"\[CITE:[^\]]*\]", "", line[start:end]).strip()
+            location = f"section {section_id}" if section_id else f"line {number}"
             issues.append(
-                f"line {number}: {label} — 「{line[start:end].strip()}」; {remedy}"
+                f"{location}: {label} — 「{sentence}」; {remedy}"
             )
     return issues
 
@@ -161,7 +166,19 @@ def run_register_gate(state: ReportState) -> ReportState:
         return state
 
     voiced = first_person_section_titles(state.plan.get("outline"), state.plan.get("blueprint"))
-    issues = find_register_issues(Path(draft_path).read_text(encoding="utf-8"), voiced)
+    sections = (state.plan.get("outline") or {}).get("sections") or {}
+    if isinstance(sections, list):
+        sections = {str(item.get("section_id")): item for item in sections if isinstance(item, dict)}
+    blueprint = (state.plan.get("blueprint") or {}).get("sections") or {}
+    section_ids = {}
+    for section_id, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        bp = blueprint.get(section_id) or {}
+        for title in (section.get("title"), bp.get("title_zh"), bp.get("title")):
+            if title:
+                section_ids[_heading_key(title)] = section_id
+    issues = find_register_issues(Path(draft_path).read_text(encoding="utf-8"), voiced, section_ids)
     report = {
         "job_id": state.job_id,
         "status": "passed" if not issues else "failed",
