@@ -46,3 +46,12 @@ class PublicationDedupTests(unittest.TestCase):
         self.assertEqual(_dedupe_cited_sources(extracted, self.rows, audit), extracted[1:])
         self.assertEqual(_dedupe_cited_sources(extracted, self.rows, []), extracted)
 
+    def test_url_path_and_query_case_distinguish_publications(self):
+        rows = []
+        for index, url in enumerate(("https://EXAMPLE.org/Report?edition=A", "https://example.org/report?edition=A", "https://example.org/Report?edition=a"), 1):
+            rows.append({"evidence_id": f"E{index}", "source_id": f"S{index}", "source_file_name": f"{index}.pdf", "file_type": "pdf", "source_role": "primary_source", "citation": {"author": f"Author {index}", "title": f"Work {index}", "url": url}})
+        _, _, refs, _, _ = resolve_citations_publication("[CITE:E1] [CITE:E2] [CITE:E3]", rows, [])
+        self.assertEqual(len(refs), 3)
+        extracted = [{"url": row["citation"]["url"]} for row in rows]
+        self.assertEqual(_dedupe_cited_sources(extracted, rows, [{"cite_id": "E1", "resolved": True}]), extracted[1:])
+

@@ -34,6 +34,7 @@ import re
 from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit
 
 from ..state import ReportState, WORKFLOW_RUNS_DIR
 from ..runtime_support import write_json_artifact
@@ -54,6 +55,20 @@ def _declared_citation(evidence: dict) -> dict | None:
     """The bibliographic record the author declared for this row's source."""
     citation = evidence.get("citation")
     return citation if isinstance(citation, dict) and citation else None
+
+
+def _url_identity(value: object) -> tuple[str, str, str, str] | None:
+    """Compare hosts without changing case-sensitive URL paths or queries."""
+    url = str(value or "").strip()
+    if not url:
+        return None
+    parts = urlsplit(url if re.match(r"^https?://", url, re.IGNORECASE) else "https://" + url)
+    authority = parts.netloc
+    userinfo, separator, host = authority.rpartition("@")
+    host = host.casefold()
+    if host.startswith("www."):
+        host = host[4:]
+    return ((userinfo + separator if separator else "") + host, parts.path.rstrip("/"), parts.query, parts.fragment)
 
 
 def _canonical_publications(ledger: list[dict]) -> list[dict]:
@@ -85,12 +100,12 @@ def _canonical_publications(ledger: list[dict]) -> list[dict]:
             parent[source] = source
         author = " ".join(str(citation.get("author") or "").split()).casefold()
         title = " ".join(str(citation.get("title") or "").split()).casefold()
-        url = str(citation.get("url") or "").strip().rstrip("/").casefold()
+        url = _url_identity(citation.get("url"))
         identities = []
         if author and title:
             identities.append(("author_title", author, title, str(citation.get("year") or "").strip().casefold()))
         if url:
-            identities.append(("url", re.sub(r"^https?://(?:www\.)?", "", url)))
+            identities.append(("url", url))
         # A CSV extracted from a report may append the table's name to the
         # report title in parentheses. Only match it to a separately declared
         # exact report title from the same author and year.
@@ -523,14 +538,11 @@ def _load_cited_sources(state: ReportState) -> list[dict]:
 def _dedupe_cited_sources(cited_sources: list[dict], ledger: list[dict], audit: list[dict]) -> list[dict]:
     """Do not add an extracted link twice when its publication is cited directly."""
     ids = {str(item.get("cite_id")) for item in audit if item.get("resolved")}
-    urls: set[str] = set()
+    urls: set[tuple[str, str, str, str]] = set()
     names: set[tuple[str, str, str]] = set()
 
     def normalize(value: object) -> str:
         return " ".join(str(value or "").split()).casefold()
-
-    def url_key(value: object) -> str:
-        return re.sub(r"^https?://(?:www\.)?", "", normalize(value)).rstrip("/")
 
     for row in _canonical_publications(ledger):
         if str(row.get("evidence_id")) not in ids and str(row.get("source_id")) not in ids:
@@ -538,7 +550,7 @@ def _dedupe_cited_sources(cited_sources: list[dict], ledger: list[dict], audit: 
         citation = _declared_citation(row)
         if not citation:
             continue
-        url = url_key(citation.get("url"))
+        url = _url_identity(citation.get("url"))
         if url:
             urls.add(url)
         author, title, year = (normalize(citation.get(key)) for key in ("author", "title", "year"))
@@ -547,7 +559,7 @@ def _dedupe_cited_sources(cited_sources: list[dict], ledger: list[dict], audit: 
 
     result = []
     for cited in cited_sources:
-        url = url_key(cited.get("url"))
+        url = _url_identity(cited.get("url"))
         author, title, year = (normalize(cited.get(key)) for key in ("publisher", "title", "year"))
         if (url and url in urls) or (author and title and (author, title, year) in names):
             continue
