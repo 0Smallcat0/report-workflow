@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 4.42.0 - 2026-12-05
 
-Found rewriting a Chinese course report (2026-11-28). Opt-in or bug fixes only.
+Found rewriting a Chinese course report (2026-11-28) and re-running a Chinese policy report and a course report's added section (2026-12-05). Opt-in or bug fixes only; no new profile.
 
 - FE: unit aliases check/test/pose/item (and 項/個) read as a count; deg/degree/度 read as °.
 - FE: 1.17×10⁻¹³ and 1.17E-013 are the same number.
@@ -21,6 +21,18 @@ Found rewriting a Chinese course report (2026-11-28). Opt-in or bug fixes only.
 - check-draft: a figure written with a Chinese magnitude is compared as the amount, so 「6,700 萬」 is found beside a source's 「6.7 千萬」. A transcript's line timestamps (「[01:29:43]」) are neither figures nor words, so a quotation running across several timestamped lines is found, and a timestamp no longer passes for a figure the draft states.
 - MCP server: with mcp 2.x installed it starts on `MCPServer` (FastMCP's new name) instead of exiting; the extra still pins `mcp<2`.
 - REGISTER_GATE: 「記住一句話：」「留下一句話：」 (a quotation introduced by a verb) is no longer a blog connective; 「一句話：」 opening a clause still is.
+
+- REGISTER_GATE: a failure names the section id and the author's sentence (no generated-file line number, no `[CITE:` fragment) and says a section written in the author's own voice can set `"voice": "first_person"`; a policy report written as the policymaker (「我的主張是…」「我要求…」) passes that way. Recipe under 〈Policy reports〉 in `skills/report-workflow/reference/profiles.md`.
+- FE/check-draft: a calendar date (「12/4」「12月4日」「2026-12-04」) is one fact. It is supported when the cited evidence, its file name (「2026-12-04_完整逐字稿.md」) or its citation title states the same day; otherwise its digits are checked as before, so a made-up date is still blocked. A fraction with ratio words around it (「比例為 3/4」) stays two figures.
+- FE: a blocked number inside a range or bound (「相差不到 10⁻⁷」「桿長 20–160」) points to `register_derived_evidence` (min/max or formula).
+- PDF tables: a data row carries its column header (CO2, CH4, N2O beside the values), and a PDF table row is not treated as one CSV record for the whole-dataset check. Prepare warns on PDF pages whose table cells may be misaligned and suggests transcribing them to CSV.
+- Prepare lists PDF pages with no text layer (image-only slides), whose facts have no evidence.
+- Briefs for a large CSV show the columns, row count, a few sample rows and how to cite or filter, not every row (a 7,616-row file: 353,961 → 15,348 bytes); the hard rules come before the data.
+- Formulas: a one-row CSV can be a formula source; a column whose name is not a Python identifier is used through an input alias (`"inputs": {"v": {"column": "2025年發電量（億度）"}}`), and the error says so.
+- References: entries with the same URL, or the same author and title, are merged into one (a report's PDF and CSV were two entries); URLs stay case-sensitive.
+- Final QA warns about duplicated heading numbers, a contents field with no entries, and a requested `cjk_font` missing from styles.xml, and says an engineering audit that was not requested is not produced, rather than missing.
+- A failure's text appears once in the returned result; the console log stream writes UTF-8, and on a legacy (cp950) console the error is printed with escapes instead of being lost.
+- DOCX: core creator is the author field, else the name part of `author_block` (「蔡知均」, not 「機械系 E14122313 蔡知均」); the document language follows the report (zh-TW for Traditional Chinese), with no stray zh-CN.
 
 ## 4.41.3 - 2026-11-18
 
