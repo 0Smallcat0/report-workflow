@@ -1813,6 +1813,9 @@ def _check_formula_names(expressions: list[str], inputs: dict, row_columns: list
                 raise DerivationError(
                     f"Formula {expr!r} uses {name!r}, which is not declared in 'inputs'"
                     + (" and is not a column of the row source" if row_columns else "")
+                    + (". To use a column whose name is not a Python identifier, "
+                       f"declare an alias in inputs, for example {{\"{name}\": "
+                       "{\"column\": \"exact column name\"}}" if row_columns else "")
                 )
             if name not in used:
                 used.append(name)

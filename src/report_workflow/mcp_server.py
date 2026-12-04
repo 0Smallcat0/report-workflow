@@ -394,7 +394,10 @@ def build_server():
         bare number is refused, every name must be declared and every input
         used, and only + - * / ** and parentheses run. Add `source`,
         `row_label` and `formulas` to evaluate them over every row of a table
-        and register one placeable table.
+        and register one placeable table. For a column that is not a Python
+        identifier, use a per-row alias such as
+        `"inputs": {"v": {"column": "2025年發電量（億度）"}}` and refer to `v`
+        in the expression. Formula sources may contain a single row.
 
         `decimals` pins how many places the figure is rounded to before it is
         recorded, and the evidence then states exactly that many — use it when
