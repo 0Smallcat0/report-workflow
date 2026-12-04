@@ -868,6 +868,19 @@ def _date_span(text: str, match: "re.Match[str]") -> bool:
     return not (_FRACTION_CONTEXT_BEFORE_RE.search(before) or _FRACTION_CONTEXT_AFTER_RE.match(after))
 
 
+def _in_range_or_bound(text: str, start: int, end: int) -> bool:
+    """Whether a checked figure is part of a range or a stated limit."""
+    if any(match.start() <= start < match.end() for match in _PROSE_RANGE_RE.finditer(text)):
+        return True
+    before = text[max(0, start - 30):start]
+    after = text[end:end + 20]
+    return bool(
+        _is_bounded_claim_number(text, start, end)
+        or re.search(r"(?:小於|小于|大於|大于|不大於|不大于|at most|at least|less than|more than)\s*$", before, re.I)
+        or re.match(r"\s*(?:%|[a-zA-Z]+)?\s*(?:or less|or more)", after, re.I)
+    )
+
+
 def numbers_with_spans(text: str) -> tuple[str, list[tuple[str, str, int, int]]]:
     """The text as the number reader sees it, and (number, unit, start, end) in it.
 
@@ -2014,6 +2027,14 @@ def _content_overlap_findings(
                         f"Claim number {num_str!r}{unit} is not stated in the evidence "
                         f"(evidence states: {ev_nums_str}){where}"
                     )))
+
+            _number, _unit, start, end = claim_figures[index]
+            if reasons and reasons[-1][0] == number_key and _in_range_or_bound(claim_read, start, end):
+                key, message = reasons[-1]
+                reasons[-1] = (key, message + (
+                    "; if this range or bound is derived from source values, "
+                    "register_derived_evidence can make a min/max or formula result citable"
+                ))
 
     # 3. Term overlap — key terms from claim should appear in evidence.
     #    CJK-heavy evidence takes the bigram path for CJK claims. A non-CJK
