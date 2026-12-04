@@ -91,9 +91,15 @@ def parse_pdf(file_path: str) -> dict:
         import pdfplumber
         blocks = []
         all_text = []
+        no_text_pages = []
+        image_pages = []
         with pdfplumber.open(file_path) as pdf:
             for page_num, page in enumerate(pdf.pages, 1):
+                if getattr(page, "images", None):
+                    image_pages.append(page_num)
                 text = _page_text(page)
+                if not text.strip():
+                    no_text_pages.append(page_num)
                 if text.strip():
                     all_text.append(text)
                     blocks.append({
@@ -142,6 +148,8 @@ def parse_pdf(file_path: str) -> dict:
         return {
             "blocks": blocks,
             "raw_content": "\n\n".join(all_text),
+            "no_text_pages": no_text_pages,
+            "image_pages": image_pages,
             "success": True
         }
     except Exception as e:

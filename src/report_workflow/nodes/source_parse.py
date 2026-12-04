@@ -134,6 +134,25 @@ def run_source_parse(state: ReportState) -> ReportState:
         parsed = parse_single_source(entry)
         is_valid, reason = validate_parsed_output(parsed)
 
+        if is_valid and entry.get("file_type") == "pdf":
+            selected_pages = (entry.get("selection") or {}).get("pages")
+            def included(page):
+                return not selected_pages or any(start <= page <= end for start, end in selected_pages)
+            no_text = [page for page in parsed.get("no_text_pages", []) if included(page)]
+            if no_text:
+                entry["no_text_pages"] = no_text
+                state.runtime.setdefault("warnings", []).append(
+                    f"{entry.get('file_name')}: pages {', '.join(map(str, no_text))} have no text layer; "
+                    "their image-only content cannot become evidence. Supply a text transcription if needed."
+                )
+            image_pages = [page for page in parsed.get("image_pages", []) if included(page)]
+            if image_pages:
+                entry["image_pages"] = image_pages
+                state.runtime.setdefault("warnings", []).append(
+                    f"{entry.get('file_name')}: pages {', '.join(map(str, image_pages))} contain images; "
+                    "text inside images is not extracted as evidence. Supply a transcription if needed."
+                )
+
         raw_blocks = parsed.get("blocks", [])
         selection = entry.get("selection")
         if selection and raw_blocks and is_valid:
