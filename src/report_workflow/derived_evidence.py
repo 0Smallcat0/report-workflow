@@ -231,7 +231,7 @@ class Dataset:
         }
 
 
-def structured_datasets(source_registry: list[dict]) -> list[Dataset]:
+def structured_datasets(source_registry: list[dict], *, include_single_row: bool = False) -> list[Dataset]:
     """Every supplied source that is a table, read back as records."""
     datasets: list[Dataset] = []
     for entry in source_registry or []:
@@ -247,7 +247,7 @@ def structured_datasets(source_registry: list[dict]) -> list[Dataset]:
                 continue
             if isinstance(record, dict):
                 rows.append(record)
-        if len(rows) >= 2:
+        if len(rows) >= (1 if include_single_row else 2):
             datasets.append(Dataset(entry, rows))
     return datasets
 
@@ -2762,7 +2762,7 @@ def build_requested_units(
     author who asks for a figure and silently gets nothing writes the sentence
     anyway.
     """
-    datasets = structured_datasets(source_registry)
+    datasets = structured_datasets(source_registry, include_single_row=True)
     units: list[dict] = []
     problems: list[dict] = []
     bricks = brick_laying_problems(requests)
