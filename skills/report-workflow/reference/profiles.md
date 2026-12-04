@@ -68,6 +68,14 @@ There is no course profile; a course report runs under `custom`:
    「三、心得」. A reflection section written as 「我覺得…」 sets
    `"voice": "first_person"`; the other sections keep the impersonal register.
 
+### Policy reports (written as the policymaker)
+
+There is no policy profile either; run under `custom`, map the headings onto
+blueprint ids as above, and set `"voice": "first_person"` on each section
+written in the policymaker's own voice (「我的主張是…」「我要求…」). Pass the
+requested `cjk_font`, and `toc=False` when no contents page is wanted. Cited
+claims still need evidence; the other register checks still apply.
+
 ## Admissions Profiles
 
 For admissions profiles, pass explicit `project_identity` when the report must
