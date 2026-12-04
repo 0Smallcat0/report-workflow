@@ -453,6 +453,8 @@ def _build_front_matter(state: ReportState) -> dict:
                     else str(value).strip()
                 )
     front_matter.update(structured_front_matter)
+    if front_matter.get("author") and not front_matter.get("author_block"):
+        front_matter["author_block"] = front_matter["author"]
 
     # For academic_paper: ensure required fields
     policy = get_policy(report_profile)
