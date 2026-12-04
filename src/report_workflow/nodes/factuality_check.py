@@ -1851,7 +1851,7 @@ def _content_overlap_findings(
         and str(evidence.get("block_type", "")) in _RAW_ROW_BLOCK_TYPES
     )
 
-    if is_raw_row and claim_numbers and _is_dataset_scope_claim(
+    if is_raw_row and evidence.get("file_type") != "pdf" and claim_numbers and _is_dataset_scope_claim(
         claim_text, itertools.chain(*json.loads(evidence_content).items())
     ):
         return [((

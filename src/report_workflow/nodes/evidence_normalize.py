@@ -718,6 +718,24 @@ def _table_row_blocks(block: dict) -> list[dict] | None:
     headers = _disambiguate_headers([str(cell).strip() for cell in table_data[0]])
     if not any(headers):
         return None
+    # Some tables have a second header row of chemical formulae. Require
+    # that narrow shape so a partially empty data row is never consumed as a
+    # header merely because its values are text.
+    first_data_row = 1
+    if len(table_data) >= 3 and isinstance(table_data[1], list):
+        subheaders = [str(cell).strip() for cell in table_data[1]]
+        labels = [cell for cell in subheaders if cell]
+        if subheaders and not subheaders[0] and labels and all(
+            re.fullmatch(r"(?:[A-Z][a-z]?\s*\d*\s*)+", cell) for cell in labels
+        ):
+            combined = []
+            for index in range(max(len(headers), len(subheaders))):
+                header = headers[index] if index < len(headers) else ""
+                subheader = subheaders[index] if index < len(subheaders) else ""
+                subheader = re.sub(r"(?<=[A-Za-z])\s+(?=\d)", "", subheader)
+                combined.append(" ".join(part for part in (header.strip(), subheader) if part))
+            headers = _disambiguate_headers(combined)
+            first_data_row = 2
     # A table continued onto the next page repeats no header, so the first
     # row there is a measurement. Taking it as one consumed that row — six
     # readings arrived as five — and named the columns after its values, so
@@ -729,7 +747,7 @@ def _table_row_blocks(block: dict) -> list[dict] | None:
         return None
 
     rows = []
-    for offset, raw_row in enumerate(table_data[1:], start=1):
+    for offset, raw_row in enumerate(table_data[first_data_row:], start=first_data_row):
         if not isinstance(raw_row, list):
             continue
         values = [str(cell).strip() for cell in raw_row]
@@ -1254,6 +1272,14 @@ def run_evidence_normalize(state: ReportState) -> ReportState:
         parsed_content = entry.get("parsed_content", [])
         if entry.get("artifact_role", "source_data") == "source_data" and not parsed_content:
             raise QAHardBlockError(f"Source has no parsed content: {entry.get('file_name')}")
+        if entry.get("file_type") == "pdf":
+            pages = sorted({block["page_number"] for block in parsed_content
+                            if block.get("block_type") == "table" and block.get("page_number")})
+            if pages:
+                state.runtime.setdefault("warnings", []).append(
+                    f"{entry.get('file_name')}: PDF tables on pages {', '.join(map(str, pages))} "
+                    "may have misaligned cells or notes; verify against the page and transcribe to CSV if needed."
+                )
         # How many identical rows came before this one. Two byte-identical
         # rows — a reading logged twice — still need separate ids, but an
         # absolute position ties every row to its line number, so inserting
