@@ -457,6 +457,9 @@ class AutomationHarnessTests(unittest.TestCase):
             self.assertEqual(action["stage"], "claim_matrix")
             self.assertEqual(action["status"], "failed")
             self.assertIn("bad claims", json.dumps(action["repair_context"]))
+            self.assertEqual(json.dumps(result).count("bad claims"), 1)
+            self.assertEqual(result["repair_context"]["error_details"], {"$ref": "#/error_details"})
+            self.assertEqual(result["validation_result"]["error_details"], {"$ref": "#/error_details"})
 
     def test_artifact_lint_failure_routes_to_repair_stage(self):
         with tempfile.TemporaryDirectory() as tmpdir:

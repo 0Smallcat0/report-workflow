@@ -857,6 +857,15 @@ def _record_failure(
     error["source_stage"] = stage
     error["routed_stage"] = routed_stage
     error["evidence_paths"] = _extract_evidence_paths(result, run_dir)
+    detail = error.get("error_details") or error.get("message", "")
+
+    def reference_detail(value):
+        if isinstance(value, dict):
+            return {key: reference_detail(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [reference_detail(item) for item in value]
+        return {"$ref": "#/error_details"} if detail and value == detail else value
+
     if routed_stage is None:
         entry = manifest["stages"][stage]
         entry["status"] = REPAIRLESS_STATUS
@@ -872,8 +881,8 @@ def _record_failure(
             "evidence_paths": error["evidence_paths"],
             "error_details": error.get("error_details") or error.get("message", ""),
             "allowed_repair_paths": [],
-            "repair_context": entry.get("last_error"),
-            "validation_result": result,
+            "repair_context": reference_detail(entry.get("last_error")),
+            "validation_result": reference_detail(result),
             "harness_manifest_path": str(manifest_path_for(run_dir)),
         }
 
@@ -894,8 +903,8 @@ def _record_failure(
             str(run_dir / rel_path)
             for rel_path in _stage_write_paths(target)
         ],
-        "repair_context": target.get("last_error"),
-        "validation_result": result,
+        "repair_context": reference_detail(target.get("last_error")),
+        "validation_result": reference_detail(result),
         "harness_manifest_path": str(manifest_path_for(run_dir)),
     }
 

@@ -6,6 +6,16 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+
+def _workflow_stderr(message: str) -> None:
+    """Preserve the original failure even on a legacy-encoded console."""
+    try:
+        print(message, file=sys.stderr)
+    except UnicodeEncodeError:
+        encoding = getattr(sys.stderr, "encoding", None) or "ascii"
+        print(message.encode(encoding, errors="backslashreplace").decode(encoding), file=sys.stderr)
+
 from .state import ReportState, run_dir_for
 from .errors import AgentWorkRequired, QAHardBlockError
 from .runtime_support import append_job_event
@@ -306,7 +316,7 @@ def _run_nodes(state: ReportState, nodes: list[tuple[str, object]]) -> ReportSta
             state = node_fn(state)
             append_job_event(state, node_name, "success", state.status)
         except AgentWorkRequired as e:
-            print(f"[WORKFLOW] Node {node_name!r} requires agent artifacts: {e}", file=sys.stderr)
+            _workflow_stderr(f"[WORKFLOW] Node {node_name!r} requires agent artifacts: {e}")
             state.runtime["error"] = f"{node_name}: {e}"
             # The run's full requirement list stays; what is missing right now
             # rides on the exception and on the job event below.
@@ -315,19 +325,19 @@ def _run_nodes(state: ReportState, nodes: list[tuple[str, object]]) -> ReportSta
             state.checkpoint("AWAITING_AGENT_ARTIFACTS")
             raise
         except QAHardBlockError as e:
-            print(f"[WORKFLOW] Node {node_name!r} raised QAHardBlockError: {e}", file=sys.stderr)
+            _workflow_stderr(f"[WORKFLOW] Node {node_name!r} raised QAHardBlockError: {e}")
             state.runtime["error"] = f"{node_name}: {e}"
             state.status = "failed"
             try:
                 write_remediation_plan(state, [str(e)])
             except Exception as rem_err:
                 # Log but don't silently swallow - remediation failure is a secondary issue
-                print(f"[WORKFLOW] WARNING: Failed to write remediation plan: {rem_err}", file=sys.stderr)
+                _workflow_stderr(f"[WORKFLOW] WARNING: Failed to write remediation plan: {rem_err}")
             append_job_event(state, node_name, "failure", "failed", {"error": str(e)})
             state.checkpoint("FAILED")
             raise
         except Exception as e:
-            print(f"[WORKFLOW] Node {node_name!r} failed with {type(e).__name__}: {e}", file=sys.stderr)
+            _workflow_stderr(f"[WORKFLOW] Node {node_name!r} failed with {type(e).__name__}: {e}")
             state.runtime["error"] = f"{node_name}: {type(e).__name__}: {e}"
             state.status = "failed"
             append_job_event(state, node_name, "failure", "failed", {"error": f"{type(e).__name__}: {e}"})
@@ -433,7 +443,7 @@ def prepare_workflow(
         try:
             write_remediation_plan(state, [str(e)])
         except Exception as rem_err:
-            print(f"[WORKFLOW] WARNING: Failed to write remediation plan: {rem_err}", file=sys.stderr)
+            _workflow_stderr(f"[WORKFLOW] WARNING: Failed to write remediation plan: {rem_err}")
         append_job_event(state, "PREFLIGHT", "failure", "failed", {"error": str(e)})
         state.checkpoint("PREFLIGHT_FAILED")
         raise
