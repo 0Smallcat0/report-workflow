@@ -89,6 +89,20 @@ the tool from your own data**, so the AI never has to make a number up. Formats,
 Chinese documents, and using your own Word template:
 **[docs/OUTPUT.md](docs/OUTPUT.md)**.
 
+To limit a long source during prepare, a structured `source_files` entry (or an
+entry in the CLI `--source-manifest`) can specify `"pages": "80-86, 90"` for
+a PDF, `"lines": "10-30"` for text, or `"rows": "1-20, 50"` for a CSV or
+XLSX. Row numbers are one-based data-record positions after the header; for a
+multi-sheet workbook they follow the parser's sheet order. For example:
+
+```json
+{"path": "data.csv", "role": "source_data", "rows": "1-20, 50"}
+```
+
+Only selected records enter the evidence ledger. For filtering by column value
+when computing a citable statistic, use `register_derived_evidence` with its
+`rows` expression instead.
+
 ## Already written? Check its references
 
 An invented citation is rarely a whole invented paper. More often it is a real

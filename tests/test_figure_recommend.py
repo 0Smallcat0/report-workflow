@@ -1078,6 +1078,29 @@ class HumanFigureTitleTests(unittest.TestCase):
 
 
 class AutoFigurePlanTests(unittest.TestCase):
+    def test_large_recommendation_keeps_briefs_short_and_full_plan_intact(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state = _state(tmpdir)
+            run_figure_recommend_with_composition_data(state)
+            path = Path(state.output["figure_recommendations_path"])
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            ids = [f"E{n:05d}" for n in range(7616)]
+            recommendation = payload["recommendations"][0]
+            recommendation["evidence_ids"] = ids
+            recommendation["figure_plan"]["source_evidence_ids"] = ids
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            write_agent_task_briefs(state)
+            tasks = run_dir_for(state) / "agent_tasks"
+            outline = (tasks / "02_outline_plan.md").read_text(encoding="utf-8")
+            draft = (tasks / "03_section_draft.md").read_text(encoding="utf-8")
+            self.assertLess(len(outline), 30000)
+            self.assertLess(len(draft), 30000)
+            self.assertLess(outline.index("## Hard Rules"), outline.index("## Figure Recommendation Summary"))
+            self.assertIn("first 3 of 7616", outline)
+            self.assertIn("first 3 of 7616", draft)
+            self.assertNotIn(ids[-1], outline + draft)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["recommendations"][0]["evidence_ids"], ids)
+
     def test_agent_tasks_writes_starter_figure_plan_from_recommendations(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             state = _state(tmpdir)

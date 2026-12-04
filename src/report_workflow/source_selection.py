@@ -8,8 +8,9 @@ new file, losing the page numbers that make it checkable and adding a
 transcription nobody verifies.
 
 A source entry can instead name the span it uses: ``"pages": "80-86"`` for a
-PDF, ``"lines": "5504-5526, 180-187"`` for a text file. Only blocks inside the
-span are read, and they keep their real page and line numbers.
+PDF, ``"lines": "5504-5526, 180-187"`` for a text file, or ``"rows": "1-20"``
+for data rows of a CSV or XLSX (one-based, excluding the header). Only blocks inside the
+span enter the ledger, and they keep their original page and line numbers.
 """
 from __future__ import annotations
 
@@ -47,9 +48,9 @@ def parse_ranges(value: object, where: str) -> list[tuple[int, int]]:
 
 
 def normalize_selection(item: dict, where: str) -> dict | None:
-    """The ``pages``/``lines`` a source entry names, validated, or None."""
+    """The ``pages``/``lines``/``rows`` a source entry names, validated, or None."""
     selection: dict[str, list[tuple[int, int]]] = {}
-    for key in ("pages", "lines"):
+    for key in ("pages", "lines", "rows"):
         if item.get(key) is not None:
             selection[key] = parse_ranges(item.get(key), f"{where}.{key}")
     return selection or None
@@ -87,6 +88,13 @@ def apply_selection(blocks: list[dict], selection: dict, file_name: str) -> list
             if block.get("line_start") is not None
             and _overlaps(int(block["line_start"]), int(block.get("line_end") or block["line_start"]), lines)
         ]
+    rows = selection.get("rows")
+    if rows:
+        if not file_name.lower().endswith((".csv", ".xlsx")):
+            raise SourceSelectionError(f"{file_name}: 'rows' selects data rows of a CSV or XLSX file")
+        kept = [block for block in kept
+                if (match := re.fullmatch(r"block_(\d+)", str(block.get("block_id") or "")))
+                and _within(int(match.group(1)) + 1, rows)]
     if not kept:
         described = ", ".join(
             f"{key} {', '.join(f'{start}-{end}' for start, end in value)}"

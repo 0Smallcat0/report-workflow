@@ -53,6 +53,15 @@ class RangeTests(unittest.TestCase):
         kept = apply_selection(blocks, {"lines": [(24, 31)]}, "notes.txt")
         self.assertEqual([block["line_start"] for block in kept], [20, 30])
 
+    def test_structured_row_selection_keeps_original_data_row_numbers(self):
+        blocks = [{"block_id": f"block_{n}", "content": str(n)} for n in range(8)]
+        for filename in ("data.csv", "data.xlsx"):
+            with self.subTest(filename=filename):
+                kept = apply_selection(blocks, {"rows": [(2, 3), (7, 7)]}, filename)
+                self.assertEqual([item["block_id"] for item in kept], ["block_1", "block_2", "block_6"])
+        with self.assertRaises(SourceSelectionError):
+            apply_selection(blocks, {"rows": [(2, 3)]}, "paper.pdf")
+
     def test_a_selection_the_file_cannot_have_is_named(self):
         text_blocks = [{"block_id": "md_1", "content": "x", "line_start": 1, "line_end": 2}]
         with self.assertRaises(SourceSelectionError) as caught:
@@ -74,6 +83,21 @@ class SurfaceAndLedgerTests(unittest.TestCase):
             manifest.write_text(json.dumps([{"path": "paper.txt", "lines": "5-9"}]), encoding="utf-8")
             _files, _roles, _citations, selections = _load_source_manifest(str(manifest))
             self.assertEqual(selections["paper.txt"], {"lines": [(5, 9)]})
+
+    def test_csv_row_selector_reaches_the_ledger_and_both_entry_points(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = Path(tmpdir) / "data.csv"
+            source.write_text("name,value\na,11\nb,22\nc,33\nd,44\n", encoding="utf-8")
+            entry = {"path": str(source), "rows": "2-3"}
+            selections = _source_selection_map([entry])
+            manifest = Path(tmpdir) / "sources.json"
+            manifest.write_text(json.dumps([entry]), encoding="utf-8")
+            self.assertEqual(_load_source_manifest(str(manifest))[3]["data.csv"], {"rows": [(2, 3)]})
+            with patch("report_workflow.preflight.importlib.util.find_spec", side_effect=_all_packages_present):
+                state = prepare_workflow("summarise", [str(source)], str(Path(tmpdir) / "out"),
+                                         report_profile="custom", source_selections=selections)
+            rows = [row for row in _ledger(state) if row.get("block_id") in {"block_0", "block_1", "block_2", "block_3"}]
+            self.assertEqual({row["block_id"] for row in rows}, {"block_1", "block_2"})
 
     def test_only_the_selected_lines_reach_the_ledger_with_their_real_numbers(self):
         with tempfile.TemporaryDirectory() as tmpdir:

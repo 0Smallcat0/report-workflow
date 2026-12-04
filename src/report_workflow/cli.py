@@ -185,7 +185,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--source-manifest",
         help="JSON file listing sources as objects "
              '{"path": ..., "role": "source_data", "citation": {"author": ..., "year": ..., "title": ...}, '
-             '"pages": "80-86"} ("lines" for text files). '
+             '"pages": "80-86"} ("lines" for text, "rows" for CSV/XLSX data rows). '
              "Relative paths resolve against the manifest's folder. May be combined with --source.",
     )
     prepare.add_argument(

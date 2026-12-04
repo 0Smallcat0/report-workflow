@@ -159,7 +159,7 @@ def _source_citation_map(source_files: list[str | dict]) -> dict[str, dict]:
 
 
 def _source_selection_map(source_files: list[str | dict]) -> dict[str, dict]:
-    """The ``pages``/``lines`` each structured source entry names, keyed like roles."""
+    """The ``pages``/``lines``/``rows`` each source entry names, keyed like roles."""
     selections: dict[str, dict] = {}
     for index, item in enumerate(source_files or []):
         if not isinstance(item, dict):

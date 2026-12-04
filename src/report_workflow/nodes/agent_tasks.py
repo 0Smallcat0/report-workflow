@@ -123,6 +123,15 @@ def _evidence_text_for_language(path: str | None) -> str:
     return "\n".join(parts)
 
 
+def _brief_evidence_ids(ids: list, limit: int = 3) -> str:
+    """Sample long row-level ID lists without discarding the full plan."""
+    values = [str(item) for item in ids]
+    sample = ", ".join(values[:limit]) or "unknown"
+    if len(values) > limit:
+        sample += f" (first {limit} of {len(values)}; see figure recommendations for all)"
+    return sample
+
+
 def _read_figure_recommendation_summary(path: str | None, limit: int = 8) -> str:
     if not path or not Path(path).exists():
         return "(no figure recommendations generated)"
@@ -161,7 +170,7 @@ def _read_figure_recommendation_summary(path: str | None, limit: int = 8) -> str
                 acceptable=",".join(rec.get("acceptable_figure_types", []) or []),
                 confidence=rec.get("confidence", "?"),
                 transform=transform_summary,
-                evidence=",".join(rec.get("evidence_ids", []) or []),
+                evidence=_brief_evidence_ids(rec.get("evidence_ids", []) or []),
                 warnings=warnings[:120] if warnings else "none",
                 reason=(rec.get("reason", "") or "")[:120],
             )
@@ -275,7 +284,7 @@ def _read_recommended_figure_usage_map(path: str | None, limit: int = 8) -> str:
             ).format(
                 figure_id=figure_id,
                 section_id=section_id,
-                evidence=", ".join(str(item) for item in evidence_ids) or "unknown",
+                evidence=_brief_evidence_ids(evidence_ids),
                 recommended_type=recommended_type,
                 shape_note=shape_note,
                 title_note=title_note,
@@ -1154,6 +1163,11 @@ def _source_table_catalog(evidence_path: str | None, limit: int = 12) -> str:
             f"- `[TABLE:{table_id}]` — {len(table['rows'])} row(s); columns: {headers}"
             + (f" ({locator})" if locator else "")
         )
+        for row, evidence_id in list(zip(table["rows"], table["evidence_ids"]))[:3]:
+            lines.append(f"  - Sample `[CITE:{evidence_id}]`: " + " | ".join(row))
+        if len(table["rows"]) > 3:
+            lines.append("  - Further rows: use `query_evidence` by ID or page; "
+                         "use `register_derived_evidence` with `rows` to filter and cite statistics.")
     if len(tables) > limit:
         lines.append(f"- ... and {len(tables) - limit} more")
     lines.append("")
@@ -1517,7 +1531,15 @@ Do not edit `merged_draft.md` directly. It is generated and will be overwritten.
 
 {results_mode_section}
 
-## Figure Recommendation Summary
+## Hard Rules
+- Assign every claim to at least one non-reference/non-appendix section.
+- Use only section IDs defined by the blueprint. When the user's form fixes a chapter name, set that section's `"title"`; it replaces the blueprint heading.
+- Use only claim IDs from `claim_matrix.json`.
+{results_mode_rule}{thesis_rule}{front_matter_rule}{optional_sections_rule}
+- The outline should create a real argument path: problem/gap/objective before methods, results before interpretation, and limitations before conclusion.
+- Account for every built table listed below: place it, or waive it by name with a reason.
+
+{outline_obligations}{source_table_catalog}## Figure Recommendation Summary
 Use this deterministic chart-selection guidance when deciding `figure_ids` and figure plans:
 
 ```
@@ -1529,14 +1551,6 @@ Use this deterministic chart-selection guidance when deciding `figure_ids` and f
 
 ## Recommended Figure Usage Map
 {recommended_figure_usage_map}
-
-{outline_obligations}## Hard Rules
-- Assign every claim to at least one non-reference/non-appendix section.
-- Use only section IDs defined by the blueprint. When the user's form fixes a chapter name, set that section's `"title"`; it replaces the blueprint heading.
-- Use only claim IDs from `claim_matrix.json`.
-{results_mode_rule}{thesis_rule}{front_matter_rule}{optional_sections_rule}
-- The outline should create a real argument path: problem/gap/objective before methods, results before interpretation, and limitations before conclusion.
-- Account for every built table listed above: place it, or waive it by name with a reason.
 """
 
     structured_drafts_block = _structured_drafts_block(
