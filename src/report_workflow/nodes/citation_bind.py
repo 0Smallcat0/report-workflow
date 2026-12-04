@@ -56,6 +56,76 @@ def _declared_citation(evidence: dict) -> dict | None:
     return citation if isinstance(citation, dict) and citation else None
 
 
+def _canonical_publications(ledger: list[dict]) -> list[dict]:
+    """Unify declared copies of a publication, retaining every evidence row.
+
+    A matching URL or an exact author-and-title pair identifies a publication;
+    sharing an organisation or a year alone does not.  Work on copies so the
+    source ledger and the audit trail still describe the supplied files.
+    """
+    records: dict[str, dict] = {}
+    file_types: dict[str, str] = {}
+    parent: dict[str, str] = {}
+    keys: dict[tuple, str] = {}
+    table_excerpts: list[tuple[str, tuple]] = []
+
+    def root(source: str) -> str:
+        while parent[source] != source:
+            source = parent[source]
+        return source
+
+    for row in ledger:
+        citation = _declared_citation(row)
+        source = str(row.get("source_id") or row.get("evidence_id") or "")
+        if not citation or not source:
+            continue
+        if source not in records:
+            records[source] = dict(citation)
+            file_types[source] = str(row.get("file_type") or "").lower()
+            parent[source] = source
+        author = " ".join(str(citation.get("author") or "").split()).casefold()
+        title = " ".join(str(citation.get("title") or "").split()).casefold()
+        url = str(citation.get("url") or "").strip().rstrip("/").casefold()
+        identities = []
+        if author and title:
+            identities.append(("author_title", author, title, str(citation.get("year") or "").strip().casefold()))
+        if url:
+            identities.append(("url", re.sub(r"^https?://(?:www\.)?", "", url)))
+        # A CSV extracted from a report may append the table's name to the
+        # report title in parentheses. Only match it to a separately declared
+        # exact report title from the same author and year.
+        qualifier = re.fullmatch(r"(.+?)[（(][^()（）]+[）)]", title)
+        year = str(citation.get("year") or "").strip().casefold()
+        if qualifier and author and year and str(row.get("file_type") or "").lower() in {"csv", "xlsx"}:
+            table_excerpts.append((source, ("report", author, qualifier.group(1).strip(), year)))
+        if author and title and year and str(row.get("file_type") or "").lower() not in {"csv", "xlsx"}:
+            keys.setdefault(("report", author, title, year), source)
+            if title.endswith("報導"):
+                keys.setdefault(("report", author, title[:-2].strip(), year), source)
+        for identity in identities:
+            if identity in keys:
+                parent[root(source)] = root(keys[identity])
+            else:
+                keys[identity] = source
+
+    for source, identity in table_excerpts:
+        if identity in keys:
+            parent[root(source)] = root(keys[identity])
+
+    canonical: dict[str, dict] = {}
+    for source, citation in sorted(records.items(), key=lambda item: file_types[item[0]] in {"csv", "xlsx"}):
+        combined = canonical.setdefault(root(source), {})
+        for field, value in citation.items():
+            if value and not combined.get(field):
+                combined[field] = value
+    return [
+        {**row, "citation": canonical[root(source)], "_publication_key": root(source)}
+        if (source := str(row.get("source_id") or row.get("evidence_id") or "")) in records
+        else row
+        for row in ledger
+    ]
+
+
 # ------------------------------------------------------------------
 # Citation style configurations
 # ------------------------------------------------------------------
@@ -448,6 +518,41 @@ def _load_cited_sources(state: ReportState) -> list[dict]:
         return []
     rows = payload.get("cited_sources") if isinstance(payload, dict) else payload
     return [row for row in (rows or []) if isinstance(row, dict)]
+
+
+def _dedupe_cited_sources(cited_sources: list[dict], ledger: list[dict], audit: list[dict]) -> list[dict]:
+    """Do not add an extracted link twice when its publication is cited directly."""
+    ids = {str(item.get("cite_id")) for item in audit if item.get("resolved")}
+    urls: set[str] = set()
+    names: set[tuple[str, str, str]] = set()
+
+    def normalize(value: object) -> str:
+        return " ".join(str(value or "").split()).casefold()
+
+    def url_key(value: object) -> str:
+        return re.sub(r"^https?://(?:www\.)?", "", normalize(value)).rstrip("/")
+
+    for row in _canonical_publications(ledger):
+        if str(row.get("evidence_id")) not in ids and str(row.get("source_id")) not in ids:
+            continue
+        citation = _declared_citation(row)
+        if not citation:
+            continue
+        url = url_key(citation.get("url"))
+        if url:
+            urls.add(url)
+        author, title, year = (normalize(citation.get(key)) for key in ("author", "title", "year"))
+        if author and title:
+            names.add((author, title, year))
+
+    result = []
+    for cited in cited_sources:
+        url = url_key(cited.get("url"))
+        author, title, year = (normalize(cited.get(key)) for key in ("publisher", "title", "year"))
+        if (url and url in urls) or (author and title and (author, title, year) in names):
+            continue
+        result.append(cited)
+    return result
 
 
 def _is_computed(evidence: dict) -> bool:
@@ -1009,7 +1114,8 @@ def _format_reference_entry(evidence: dict) -> Optional[str]:
 
 def _source_reference_key(evidence: dict) -> str:
     return str(
-        evidence.get("source_id")
+        evidence.get("_publication_key")
+        or evidence.get("source_id")
         or evidence.get("source_file_name")
         or evidence.get("evidence_id")
         or "unknown"
@@ -1269,6 +1375,9 @@ def resolve_citations_publication(
     resolved_md = merged_md
     language = _document_language(merged_md)
 
+    # Multiple input files may be copies of one declared publication.
+    evidence_ledger = _canonical_publications(evidence_ledger)
+
     # Build evidence lookup by evidence_id and source_id
     evidence_by_id = {e["evidence_id"]: e for e in evidence_ledger}
     source_by_id = {e["source_id"]: e for e in evidence_ledger}
@@ -1386,8 +1495,9 @@ def resolve_citations_publication(
                         )
                     else:
                         ref_entry = _format_reference_entry(evidence)
-                    if ref_entry and ref_entry not in seen_refs:
-                        seen_refs.add(ref_entry)
+                    ref_key = _source_reference_key(evidence) if _declared_citation(evidence) else ref_entry
+                    if ref_entry and ref_key not in seen_refs:
+                        seen_refs.add(ref_key)
                         literature_refs.append(ref_entry)
 
                 # Track internal refs for audit
@@ -1437,8 +1547,9 @@ def resolve_citations_publication(
                         )
                     else:
                         ref_entry = _format_reference_entry(evidence)
-                    if ref_entry and ref_entry not in seen_refs:
-                        seen_refs.add(ref_entry)
+                    ref_key = _source_reference_key(evidence) if _declared_citation(evidence) else ref_entry
+                    if ref_entry and ref_key not in seen_refs:
+                        seen_refs.add(ref_key)
                         literature_refs.append(ref_entry)
 
                 if source_role in ("code_artifact", "graph_analysis", "derived_summary", "internal_project_source"):
@@ -1703,8 +1814,9 @@ def run_citation_bind(state: ReportState) -> ReportState:
     # after the refs derived from the ledger and deduplicated against them, so
     # a source named both ways is listed once.
     cited_sources = _load_cited_sources(state)
+    reference_cited_sources = _dedupe_cited_sources(cited_sources, evidence_ledger, new_audit)
     seen_refs = {ref.strip().casefold() for ref in literature_refs}
-    for cited in cited_sources:
+    for cited in reference_cited_sources:
         entry = format_cited_reference_entry(cited)
         if entry.strip().casefold() not in seen_refs:
             seen_refs.add(entry.strip().casefold())
@@ -1725,10 +1837,10 @@ def run_citation_bind(state: ReportState) -> ReportState:
 
     # Build BibTeX file (basic format for academic compatibility)
     publication_bib = _build_bibtex(evidence_ledger, literature_refs)
-    if cited_sources:
+    if reference_cited_sources:
         extra_bib = "\n\n".join(
             format_cited_bibtex_entry(cited, index)
-            for index, cited in enumerate(cited_sources, start=1)
+            for index, cited in enumerate(reference_cited_sources, start=1)
         )
         publication_bib = (publication_bib.rstrip() + "\n\n" + extra_bib).strip() + "\n"
 
@@ -1814,8 +1926,9 @@ def _build_bibtex(evidence_ledger: list[dict], literature_refs: list[str]) -> st
 
     # Track which files we've already added
     seen_files = set()
+    seen_publications = set()
 
-    for ev in evidence_ledger:
+    for ev in _canonical_publications(evidence_ledger):
         source_role = ev.get("source_role", "")
         if source_role not in ("research_document", "primary_source"):
             continue
@@ -1834,6 +1947,10 @@ def _build_bibtex(evidence_ledger: list[dict], literature_refs: list[str]) -> st
 
         declared = _declared_citation(ev)
         if declared:
+            publication_key = _source_reference_key(ev)
+            if publication_key in seen_publications:
+                continue
+            seen_publications.add(publication_key)
             bib_entries.append(format_declared_bibtex(declared, citekey or source_id))
             continue
 
