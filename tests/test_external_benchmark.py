@@ -130,14 +130,16 @@ class ExternalBenchmarkArchiveTests(unittest.TestCase):
     def test_fail_closed_discipline_holds_out_of_domain(self):
         # The adoption claim: out of domain the gate almost never cries wolf.
         metrics = self.archived["metrics"]
-        # 0.11% measured, 11 of 10,000. The bound was 0.001 against an archive
+        # 0.09% measured, 9 of 10,000 (re-recorded 2026-12-05; 11 before). The
+        # bound was 0.001 against an archive
         # that had gone stale on master: the same code at that commit already
         # produced 0.0011, and nobody regenerated the evidence, so the number
         # the test defended was not the number the checker produced.
         self.assertLessEqual(metrics["false_positive_rate"], 0.002)
         self.assertGreaterEqual(metrics["precision"], 0.99)
         numeric = self.archived["numeric_subset"]
-        # 39.8% over 2,441 pairs. The 0.5 bound was set when the subset held
+        # 37.2% over 2,441 pairs (re-recorded 2026-12-05; 39.8% before). The
+        # 0.5 bound was set when the subset held
         # 681 pairs: the number extractor has since widened, so the subset
         # grew 3.6x and absolute catches rose from 454 to 972 while the ratio
         # fell. Same drift as the false-positive bound above, same cause --

@@ -72,18 +72,18 @@ hallucinated answer — 20,000 verdicts, zero tokens.
 
 | Metric | Value |
 | --- | --- |
-| False-positive rate (right answers blocked) | **0.11%** (11/10,000) |
+| False-positive rate (right answers blocked) | **0.09%** (9/10,000) |
 | Precision of a block verdict | **99.6%** |
-| Recall — all hallucinations | 25.6% (2,557/10,000) |
-| Recall — numeric subset (answers carrying a number+unit) | 39.8% |
+| Recall — all hallucinations | 24.9% (2,492/10,000) |
+| Recall — numeric subset (answers carrying a number+unit) | 37.2% |
 
 Read it honestly: HaluEval hallucinations are open-domain *entity swaps*
 engineered to reuse the passage's own vocabulary — the class
 [`DESIGN.md`](DESIGN.md) explicitly places outside deterministic lexical
 checking. The out-of-domain claim is the **discipline**, not the recall: the
-gates almost never cry wolf (all eleven false positives are characterized in the
-archive — film titles and street addresses whose leading numeral parses as a
-measurement), and every block they issue is near-certain to be a real
+gates almost never cry wolf (all nine false positives are characterized in the
+archive — mostly film titles and street addresses whose leading numeral parses
+as a measurement), and every block they issue is near-certain to be a real
 hallucination. A linter does not catch every bug; it must not lie about the
 ones it flags.
 
@@ -92,7 +92,8 @@ python scripts/run_external_benchmark.py --download   # fetch + sha256-verify th
 python scripts/run_external_benchmark.py --check      # recompute all 20,000 verdicts, diff vs archive
 ```
 
-Full analysis: [`benchmarks/evidence/halueval_qa_2026-07-15/summary.md`](../benchmarks/evidence/halueval_qa_2026-07-15/summary.md).
+Full analysis: [`benchmarks/evidence/halueval_qa_2026-07-15/summary.md`](../benchmarks/evidence/halueval_qa_2026-07-15/summary.md)
+(first run 2026-07-15, re-recorded from source 2026-12-05).
 
 ## End-to-end: eight profiles, one controlled source
 

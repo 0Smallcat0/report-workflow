@@ -51,6 +51,9 @@ from report_workflow.nodes.factuality_check import _extract_numbers_with_unit
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_DATE = "2026-07-15"
+#: The archive was re-recorded from source on this date; RUN_DATE stays the
+#: first run so the evidence path that pages link to does not move.
+RECORDED = "2026-12-05"
 EVIDENCE_ROOT = ROOT / "benchmarks" / "evidence" / f"halueval_qa_{RUN_DATE}"
 DATASET_PATH = ROOT / "benchmarks" / "external_data" / "halueval_qa_data.json"
 DATASET_URL = "https://raw.githubusercontent.com/RUCAIBox/HaluEval/main/data/qa_data.json"
@@ -183,6 +186,8 @@ def write_summary_md(results: dict[str, Any], path: Path) -> None:
         "`report_workflow.verify()` adapter.",
         f"- Dataset sha256 (pinned, verified before every run): `{dataset['sha256']}`",
         "- No LLM, no API key: verdicts are pure functions of (answer, knowledge).",
+        f"- First run {RUN_DATE}; this archive re-recorded from source on {RECORDED}, "
+        "so `--check` reproduces it from the current code.",
         "",
         "## Results",
         "",
@@ -203,19 +208,23 @@ def write_summary_md(results: dict[str, Any], path: Path) -> None:
         "the knowledge passage's own vocabulary — the exact class `docs/DESIGN.md` §6",
         "places outside deterministic lexical checking. The headline here is not the",
         "recall; it is the discipline: across 10,000 honest answers the gates",
-        f"wrongly blocked {metrics['false_positives']}, and every block they did issue",
-        "was a real hallucination. Out of domain, with zero tokens spent, the gate",
+        f"wrongly blocked {metrics['false_positives']}, and {_format_pct(metrics['precision'])} of the blocks they",
+        "did issue were real hallucinations. Out of domain, with zero tokens spent, the gate",
         "stack behaves like a linter should: it does not catch every bug, and it does",
         "not lie about the ones it flags. In-domain behavior (evidence-bounded",
         "drafting, where claims must reuse ledger vocabulary) is measured by the",
         "adversarial benchmark instead.",
         "",
-        "The false positives were inspected one by one: five are proper nouns whose",
-        "leading numeral parses as a measurement (film titles like *13 Going on 30*,",
-        "street addresses like *70 Pine Street*), and one is a dataset concatenation",
-        "artifact that glues 'billion' to the first word of the next sentence, so the",
-        "unit comparison sees 'billionFranklin'. Distinguishing a title from a",
-        "measurement is a semantic call, which the design keeps out of the",
+        "The nine false positives were inspected one by one. Five are proper nouns",
+        "whose leading numeral parses as a measurement (the film title *13 Going on",
+        "30*, street addresses like *70 Pine Street* and *1717 Broadway*). One is a",
+        "dataset concatenation artifact that glues 'billion' to the first word of the",
+        "next sentence, so the unit comparison sees 'billionFranklin'. Three are right",
+        "answers their passage does not state: the episode number *201* and the band",
+        "*Portugal. The Man* are absent from theirs, and *What Is Property?* appears",
+        "only as a title ending in a question mark, which reads as an unanswered",
+        "question. Distinguishing a title from a measurement, or supplying what a",
+        "passage leaves out, is a semantic call, which the design keeps out of the",
         "deterministic layer on purpose.",
         "",
         "Baselines on this data are degenerate by construction: `no_gate` and the",
