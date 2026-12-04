@@ -841,6 +841,32 @@ _FIGURE_LABEL_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Calendar dates identify when an event happened; their components are not
+# measurements to compare with evidence. Restrict the month and day so that
+# expressions such as 24/7 remain available to the number reader.
+_DATE_RE = re.compile(
+    r"(?<!\d)(?:\d{4}[-/](?:0?[1-9]|1[0-2])[-/](?:0?[1-9]|[12]\d|3[01])"
+    r"|(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])"
+    r"|(?:\d{4}\s*年\s*)?(?:0?[1-9]|1[0-2])\s*月\s*(?:0?[1-9]|[12]\d|3[01])\s*日)(?!\d)"
+)
+_FRACTION_CONTEXT_BEFORE_RE = re.compile(
+    r"(?:比例|比率|比值|分數|占比|佔比|fraction|ratio|proportion)\s*(?:為|为|是|達|达|約|约|=|:|：|is|of|about|approximately|\s)*$",
+    re.I,
+)
+_FRACTION_CONTEXT_AFTER_RE = re.compile(
+    r"\s*(?:(?:的\s*)?(?:比例|比率|比值|分數|占比|佔比)|(?:杯|公斤|公克|公升|克|毫升|份)|(?:of|fraction|ratio|proportion)\b)",
+    re.I,
+)
+
+
+def _date_span(text: str, match: "re.Match[str]") -> bool:
+    """Keep slash fractions checkable when surrounding words identify them."""
+    value = match.group()
+    if value.count("/") != 1:
+        return True
+    before, after = text[max(0, match.start() - 40):match.start()], text[match.end():match.end() + 30]
+    return not (_FRACTION_CONTEXT_BEFORE_RE.search(before) or _FRACTION_CONTEXT_AFTER_RE.match(after))
+
 
 def numbers_with_spans(text: str) -> tuple[str, list[tuple[str, str, int, int]]]:
     """The text as the number reader sees it, and (number, unit, start, end) in it.
@@ -854,6 +880,7 @@ def numbers_with_spans(text: str) -> tuple[str, list[tuple[str, str, int, int]]]
     normalized = _decimal_comma_to_point(_normalize_for_numbers(text))
     normalized = _PRODUCT_SIGN_RE.sub(r"\1\2×\3\4", normalized)
     labels = [m.span() for m in _FIGURE_LABEL_RE.finditer(normalized)]
+    labels.extend(m.span() for m in _DATE_RE.finditer(normalized) if _date_span(normalized, m))
 
     def _in_label(start: int) -> bool:
         return any(a <= start < b for a, b in labels)
