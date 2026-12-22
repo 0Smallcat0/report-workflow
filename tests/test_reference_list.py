@@ -137,6 +137,12 @@ class DraftShapesTest(unittest.TestCase):
         )
         self.assertEqual(references_from_text(pasted), [self.ONE, self.TWO])
 
+    def test_several_works_strung_together_are_separate_entries(self):
+        line = "See also: MemGuard-Alpha (arXiv:2603.26797)；Can Large Language Models Trade? (arXiv:2504.10789)。"
+        self.assertEqual(len(references_from_text(line)), 2)
+        one = "Smith, J. (2023). A single work with two identifiers. doi:10.1000/abc; arXiv:2301.00001"
+        self.assertEqual(references_from_text(one), [one])
+
     def test_a_list_without_closing_stops_stays_one_entry_per_line(self):
         pasted = "Smith (2020) First title of a work\nJones (2021) Second title of a work"
         self.assertEqual(references_from_text(pasted), pasted.splitlines())

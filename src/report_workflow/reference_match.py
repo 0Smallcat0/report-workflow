@@ -606,6 +606,18 @@ def compare(reference: str, record: WorkRecord, *, identifier: str = "") -> Refe
         "year_matches": year_ok,
     }
 
+    if score < TITLE_WEAK and _names_record_authors(reference, record):
+        # A preprint is often retitled when it is published: the same people,
+        # another title. That is not somebody else's paper.
+        return ReferenceCheck(
+            NEEDS_REVIEW,
+            f"{where} is {shown}: the same authors under another title",
+            **{**common, "unmatched_authors": (), "authors_match": True},
+        )
+    if score < TITLE_WEAK and _is_short_for(reference, record.title):
+        return ReferenceCheck(
+            NEEDS_REVIEW, f"only part of the title of {shown} is given", **{**common, "unmatched_authors": ()}
+        )
     if score < TITLE_WEAK and authors_ok is not True:
         return ReferenceCheck(
             MISMATCH,
@@ -645,6 +657,29 @@ def compare(reference: str, record: WorkRecord, *, identifier: str = "") -> Refe
     if not reasons:
         reasons.append(f"title matches {where} but neither authors nor year could be compared")
     return ReferenceCheck(NEEDS_REVIEW, "; ".join(reasons), **common)
+
+
+def _names_record_authors(reference: str, record: WorkRecord) -> bool:
+    """The reference opens with the record's first author and names most of the others."""
+
+    surnames = [tokens[-1] for name in record.authors[:6] if (tokens := _tokens(name))]
+    if len(surnames) < 2:
+        return False
+    words = _tokens(_YEAR_OR_ID_RE.split(reference)[0])
+    return surnames[0] in words[:4] and sum(name in words for name in surnames) >= max(2, len(surnames) - 1)
+
+
+#: Where the author list has ended at the latest: a year, or an identifier.
+_YEAR_OR_ID_RE = re.compile(r"(?<!\d)(?:1[89]\d\d|20\d\d)(?!\d)|https?://|\b10\.\d{4,9}/|arxiv", re.I)
+
+
+def _is_short_for(reference: str, title: str) -> bool:
+    """The reference says nothing but some of the title: "MemGuard-Alpha (arXiv:2603.26797)"."""
+
+    text = re.sub(r"https?://\S+|\bdoi:\s*\S+|\b10\.\d{4,9}/\S+", " ", reference, flags=re.I)
+    words = _tokens(_ARXIV_RE.sub(" ", text))
+    wanted = set(_title_tokens(title))
+    return bool(words) and all(word in wanted or re.fullmatch(r"\d{4}", word) for word in words)
 
 
 def _author_prefix(reference: str, prefix_tokens: list[str]) -> str:

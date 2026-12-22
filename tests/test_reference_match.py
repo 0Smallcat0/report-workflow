@@ -167,6 +167,32 @@ class ArxivComparisonTest(unittest.TestCase):
         self.assertEqual(get.calls, [])
 
 
+class NotSomebodyElsesPaperTest(unittest.TestCase):
+    """A title that differs from the record's without the work being another one."""
+
+    RECORD = rm.WorkRecord(
+        title="Agent-Based Simulation of a Financial Market with Large Language Models",
+        authors=("Ryuji Hashimoto", "Takehiro Takayanagi", "Masahiro Suzuki", "Kiyoshi Izumi"),
+        years=(2025,), source="arxiv.org", identifier="arXiv:2510.12189",
+    )
+
+    def test_a_preprint_retitled_at_publication_is_left_to_a_person(self):
+        check = rm.compare(
+            "Hashimoto, R., Takayanagi, T., Suzuki, M., & Izumi, K. (2026). LLM agents reveal how human bias "
+            "shapes path-dependent dynamics. J. Comput. Soc. Sci. 9(2); arXiv:2510.12189.", self.RECORD)
+        self.assertEqual(check.status, rm.NEEDS_REVIEW)
+        self.assertIn("same authors", check.message)
+
+    def test_other_authors_and_another_title_still_mismatch(self):
+        check = rm.compare(
+            "Chen, L., & Park, S. (2025). Fairness audits of hiring tools. arXiv:2510.12189.", self.RECORD)
+        self.assertEqual(check.status, rm.MISMATCH)
+
+    def test_a_shortened_title_alone_is_left_to_a_person(self):
+        self.assertEqual(
+            rm.compare("Agent-Based Simulation (arXiv:2510.12189)", self.RECORD).status, rm.NEEDS_REVIEW)
+
+
 class SearchTest(unittest.TestCase):
     def test_absence_from_the_indexes_is_not_called_fabrication(self):
         get = registry({

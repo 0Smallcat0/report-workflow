@@ -41,6 +41,7 @@ const TEXT = {
     retracted: "This paper was retracted, and the reference does not say so.",
     noMeta: (id) => `${id} exists, but its registry gives this page no title to compare. Open it and look.`,
     webpage: "This entry links a web page, which this page is not able to open. Open it and look.",
+    renamed: "Same authors, but the title on record is another one. Preprints are often retitled when published:",
     partTitle: "Only part of the title agrees with the record:",
     someAuthors: (names) => `${names} is not among the authors on record:`,
     year: "The year differs from the record:",
@@ -91,6 +92,7 @@ const TEXT = {
     retracted: "這篇已經被撤稿，文獻裡沒有註明。",
     noMeta: (id) => `${id} 存在，但登記單位沒有給這個網頁可以比對的標題。請點開看。`,
     webpage: "這條附的是一般網頁，這裡打不開。請點開看。",
+    renamed: "作者相同，但登記的標題不一樣。預印本正式刊出時常會改標題：",
     partTitle: "標題只有一部分和登記的資料相同：",
     someAuthors: (names) => `登記的作者裡沒有 ${names}：`,
     year: "年份和登記的不同：",
@@ -289,6 +291,7 @@ function explain(r) {
     if (/^(doi|arxiv):/i.test(r.identifier)) return [s.noMeta(id), false];
     return [r.link ? s.webpage : s.absent, false];
   }
+  if (r.title_score < 0.5 && r.authors_match) return [s.renamed, true];
   if (r.title_score < 0.85) return [s.partTitle, true];
   if (r.unmatched_authors.length) return [s.someAuthors(names), true];
   if (r.year_matches === false) return [s.year, true];

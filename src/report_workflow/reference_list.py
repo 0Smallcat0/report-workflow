@@ -186,8 +186,7 @@ def _references_in(lines: list[tuple[str, bool]], *, paragraphs: bool) -> list[s
         if current:
             joined = " ".join(" ".join(current).split())
             joined = _MARKER_RE.sub("", joined, count=1).strip()
-            if len(joined) >= 15:
-                references.append(joined)
+            references.extend(entry for entry in _split_works(joined) if len(entry) >= 15)
             current.clear()
 
     for index, line in enumerate(section):
@@ -208,6 +207,32 @@ def _references_in(lines: list[tuple[str, bool]], *, paragraphs: bool) -> list[s
                 flush()
     flush()
     return references if start else _drop_prose(references)
+
+
+_IDENTIFIER_RE = re.compile(r"\b10\.\d{4,9}/[^\s;；]+|arxiv[:./\w\s]*?\d{4}\.\d{4,5}", re.IGNORECASE)
+
+
+def _split_works(entry: str) -> list[str]:
+    """One entry, or the several works it strings together with semicolons.
+
+    Only where each identifier stands beside words of its own: "...; doi:10.1/x;
+    arXiv:2301.00001" is one work with two identifiers.
+    """
+
+    parts = [part.strip() for part in re.split(r"[;；]", entry)]
+    named = [part for part in parts if _IDENTIFIER_RE.search(part)]
+    if len(named) < 2 or any(
+        len(re.findall(r"[^\W\d_]", re.sub(r"https?://\S*", "", _IDENTIFIER_RE.sub("", part)))) < 8 for part in named
+    ):
+        return [entry]
+    works: list[str] = []
+    carried = ""
+    for part in parts:
+        carried = f"{carried}; {part}" if carried else part
+        if _IDENTIFIER_RE.search(part) or part.endswith((")", "）")):
+            works.append(carried)
+            carried = ""
+    return works + ([carried] if carried else [])
 
 
 def _drop_prose(entries: list[str]) -> list[str]:
