@@ -51,6 +51,11 @@ Key files:
   optional `[mcp]` extra) exposing `verify_claims`, `list_report_profiles`,
   and `get_workflow_status`; see `docs/mcp.md`.
 
+- `docs/check/`: the reference-checking web page. `web_check.py` runs
+  `reference_list.py` and `reference_match.py` under Pyodide, so those two
+  modules import only the standard library. `scripts/build_check_page.py`
+  assembles the site; `.github/workflows/pages.yml` publishes it.
+
 ## Commands
 
 ```powershell

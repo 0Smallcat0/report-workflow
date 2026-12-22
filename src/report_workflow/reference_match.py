@@ -711,18 +711,22 @@ def check_reference(reference: str, *, get: HttpGet = _http_get, search: bool = 
 def _check_by_search(reference: str, get: HttpGet) -> ReferenceCheck:
     candidates: list[WorkRecord] = []
     errors: list[str] = []
+    verdict = None
     for searcher in (search_crossref, search_openalex):
         try:
             candidates.extend(searcher(reference, get))
         except LookupUnavailable as exc:
             errors.append(str(exc))
-    verdict = _best_search_verdict(reference, candidates)
-    if verdict is None or verdict.status != VERIFIED:
-        try:
-            candidates.extend(search_openalex_title(reference, get))
-        except LookupUnavailable as exc:
-            errors.append(str(exc))
         verdict = _best_search_verdict(reference, candidates)
+        # Nothing a second index says changes a verified reference, and
+        # OpenAlex answers only about a hundred keyless searches a day.
+        if verdict is not None and verdict.status == VERIFIED:
+            return verdict
+    try:
+        candidates.extend(search_openalex_title(reference, get))
+    except LookupUnavailable as exc:
+        errors.append(str(exc))
+    verdict = _best_search_verdict(reference, candidates)
     if verdict is not None and verdict.status == VERIFIED:
         return verdict
     page = _check_by_page(reference, get)
@@ -732,6 +736,9 @@ def _check_by_search(reference: str, get: HttpGet) -> ReferenceCheck:
         if errors and not candidates:
             return ReferenceCheck(UNREACHABLE, f"could not be checked: {'; '.join(errors)}")
         message = "no DOI or arXiv identifier, and no Crossref or OpenAlex record carries its title"
+        if errors:
+            # Half the search was not made; saying neither index has it would be false.
+            message = f"no DOI or arXiv identifier, and the search was incomplete: {'; '.join(errors)}"
         if page is not None:
             return ReferenceCheck(NEEDS_REVIEW, f"{message}; {page.message}", identifier=page.identifier)
         return ReferenceCheck(NEEDS_REVIEW, message)

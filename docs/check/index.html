@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/pyodide/ 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net/pyodide/ https://doi.org https://api.crossref.org https://data.crosscite.org https://api.datacite.org https://api.openalex.org; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Check the references in a paper · 查參考文獻</title>
+<meta name="description" content="Drop a Word file and see which references do not exist or point to another paper. The file stays in your browser. 查稿子裡的假文獻，檔案不會上傳。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 17l7 8L27 6' fill='none' stroke='%23b3261e' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="name" href="https://github.com/0Smallcat0/report-workflow">Report Workflow</a>
+  <button id="lang" type="button" lang="zh-Hant">中文</button>
+</header>
+<main>
+  <h1 data-t="title"></h1>
+  <p class="lead" data-t="lead"></p>
+
+  <label class="drop" id="drop">
+    <input id="file" type="file" accept=".docx,.md,.txt,.bib">
+    <span class="pick" data-t="pick"></span>
+    <span class="or" data-t="formats"></span>
+  </label>
+
+  <details id="paste">
+    <summary data-t="pasteTitle"></summary>
+    <textarea id="text" rows="7" spellcheck="false" data-label="pasteLabel"></textarea>
+    <button id="go" type="button" data-t="check"></button>
+  </details>
+  <button id="example" class="link" type="button" data-t="example"></button>
+  <p class="private" data-t="private"></p>
+
+  <section id="out" hidden>
+    <h2 id="summary" aria-live="polite" tabindex="-1"></h2>
+    <progress id="bar" max="1" value="0"></progress>
+    <p id="note" hidden></p>
+    <div id="actions" hidden>
+      <button id="copy" type="button" data-t="copy"></button>
+      <button id="retry" type="button" data-t="retry" hidden></button>
+    </div>
+    <div id="groups"></div>
+  </section>
+</main>
+<footer>
+  <p data-t="limits"></p>
+  <p><span data-t="measured"></span> <a href="https://github.com/0Smallcat0/report-workflow/blob/master/benchmarks/evidence/reference_match_2026-10-21/summary.md" data-t="evidence"></a></p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

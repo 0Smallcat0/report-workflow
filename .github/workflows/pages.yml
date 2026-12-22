@@ -1,0 +1,36 @@
+name: Pages
+
+# Publishes docs/check (the reference-checking page) together with the two
+# package modules it runs.
+on:
+  push:
+    branches: [master]
+    paths:
+      - docs/check/**
+      - src/report_workflow/reference_list.py
+      - src/report_workflow/reference_match.py
+      - scripts/build_check_page.py
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/build_check_page.py --out _site
+      - uses: actions/upload-pages-artifact@v3
+      - id: deployment
+        uses: actions/deploy-pages@v4

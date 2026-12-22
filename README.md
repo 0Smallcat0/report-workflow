@@ -11,7 +11,7 @@ mcp-name: io.github.0Smallcat0/report-workflow
 
 [![CI](https://github.com/0Smallcat0/report-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/0Smallcat0/report-workflow/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
-![Tests](https://img.shields.io/badge/tests-1583%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-1605%20passing-brightgreen)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **繁體中文說明 → [README.zh-TW.md](README.zh-TW.md)**
@@ -105,10 +105,16 @@ when computing a citable statistic, use `register_derived_evidence` with its
 
 ## Already written? Check its references
 
+**In the browser, nothing to install:
+[0smallcat0.github.io/report-workflow/check](https://0smallcat0.github.io/report-workflow/check/)**.
+Choose a `.docx` and it lists the references that do not exist, point to another
+paper, or were retracted. The file stays in your browser; only the reference
+entries are sent, to look them up.
+
 An invented citation is rarely a whole invented paper. More often it is a real
 title with the wrong authors, or a real DOI that belongs to someone else's work,
-and a DOI that resolves passes a check that only asks whether it exists. This
-command reads what each reference *says* and compares it with the record it
+and a DOI that resolves passes a check that only asks whether it exists. The
+page and this command read what each reference *says* and compare it with the record it
 names:
 
 ```bash

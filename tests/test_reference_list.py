@@ -14,13 +14,14 @@ from pathlib import Path
 from unittest import mock
 
 from docx import Document
+from docx.oxml import OxmlElement
 
 from report_workflow import reference_match as rm
 from report_workflow.cli import main as cli_main
 from report_workflow.errors import QAHardBlockError
 from report_workflow.nodes.reference_reality_check import run_reference_reality_check
 from report_workflow.nodes.reference_verify import run_reference_verify
-from report_workflow.reference_list import extract_references
+from report_workflow.reference_list import extract_references, references_from_text
 from report_workflow.state import ReportState
 
 MARKDOWN = """# Findings
@@ -68,6 +69,77 @@ def verdicts(table):
         return rm.ReferenceCheck(rm.NEEDS_REVIEW, "nothing to compare")
 
     return check
+
+
+class DraftShapesTest(unittest.TestCase):
+    """The shapes a real draft's reference section arrives in."""
+
+    ONE = "Cytron, R. (1991). Efficiently computing static single assignment form. ACM TOPLAS, 13, 451-490."
+    TWO = "Touvron, H. (2023). LLaMA: Open and efficient foundation language models. arXiv:2302.13971"
+
+    def docx(self, build):
+        document = Document()
+        document.add_paragraph("A sentence of the draft that says something at length (Cytron, 1991).")
+        build(document)
+        path = Path(tempfile.mkdtemp()) / "draft.docx"
+        document.save(path)
+        return extract_references(path)
+
+    def test_numbered_chinese_headings(self):
+        for heading in ("六、參考文獻", "第五章 參考文獻", "（三）參考資料", "陸、參考書目", "5.2 References"):
+            with self.subTest(heading=heading):
+                def build(document, heading=heading):
+                    document.add_paragraph(heading)
+                    document.add_paragraph(self.ONE)
+                    document.add_paragraph("七、附錄")
+                    document.add_paragraph("Not a reference, and long enough to be mistaken for one in 2024.")
+                self.assertEqual(self.docx(build), [self.ONE])
+
+    def test_a_bibliography_in_a_content_control(self):
+        # Word's own bibliography, Zotero's and EndNote's sit inside w:sdt.
+        def build(document):
+            document.add_heading("References")
+            paragraph = document.add_paragraph(self.ONE)._p
+            control = OxmlElement("w:sdt")
+            content = OxmlElement("w:sdtContent")
+            paragraph.addprevious(control)
+            control.append(content)
+            content.append(paragraph)
+        self.assertEqual(self.docx(build), [self.ONE])
+
+    def test_entries_separated_by_line_breaks_in_one_paragraph(self):
+        def build(document):
+            document.add_heading("References")
+            document.add_paragraph(f"{self.ONE}\n{self.TWO}")
+        self.assertEqual(self.docx(build), [self.ONE, self.TWO])
+
+    def test_deleted_text_is_not_read(self):
+        def build(document):
+            document.add_heading("References")
+            document.add_paragraph(self.ONE)
+            deleted = OxmlElement("w:del")
+            run = document.add_paragraph("x")._p.r_lst[0]
+            run.addprevious(deleted)
+            deleted.append(run)
+        self.assertEqual(self.docx(build), [self.ONE])
+
+    def test_a_draft_without_the_heading_is_not_taken_for_a_list(self):
+        def build(document):
+            for number in range(6):
+                document.add_paragraph(f"Paragraph {number} of the draft makes a point about compilers and gives no source.")
+            document.add_paragraph(self.TWO)
+        self.assertEqual(self.docx(build), [self.TWO])
+
+    def test_pasted_entries_wrapped_by_a_pdf(self):
+        pasted = (
+            "Cytron, R. (1991). Efficiently computing static single\nassignment form. ACM TOPLAS, 13, 451-490.\n"
+            "Touvron, H. (2023). LLaMA: Open and efficient foundation language\nmodels. arXiv:2302.13971"
+        )
+        self.assertEqual(references_from_text(pasted), [self.ONE, self.TWO])
+
+    def test_a_list_without_closing_stops_stays_one_entry_per_line(self):
+        pasted = "Smith (2020) First title of a work\nJones (2021) Second title of a work"
+        self.assertEqual(references_from_text(pasted), pasted.splitlines())
 
 
 class ExtractTest(unittest.TestCase):
