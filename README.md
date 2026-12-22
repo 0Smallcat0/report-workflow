@@ -11,7 +11,7 @@ mcp-name: io.github.0Smallcat0/report-workflow
 
 [![CI](https://github.com/0Smallcat0/report-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/0Smallcat0/report-workflow/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
-![Tests](https://img.shields.io/badge/tests-1609%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-1613%20passing-brightgreen)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **繁體中文說明 → [README.zh-TW.md](README.zh-TW.md)**
@@ -107,7 +107,7 @@ when computing a citable statistic, use `register_derived_evidence` with its
 
 **In the browser, nothing to install:
 [0smallcat0.github.io/report-workflow/check](https://0smallcat0.github.io/report-workflow/check/)**.
-Choose a `.docx` and it lists the references that do not exist, point to another
+Choose a `.docx` or PDF and it lists the references that do not exist, point to another
 paper, or were retracted. The file stays in your browser; only the reference
 entries are sent, to look them up.
 

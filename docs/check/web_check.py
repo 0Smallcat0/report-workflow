@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
 
+import pdf_list
 import reference_list as rl
 import reference_match as rm
 
@@ -127,6 +128,13 @@ def load(name: str, data: bytes) -> str:
         found = rl.references_from_text(data.decode("utf-8"))
     _references[:] = found
     return json.dumps(found, ensure_ascii=False)
+
+
+def load_pdf(pages: str) -> str:
+    """The references of a PDF, from the text pieces pdf.js found on each page."""
+
+    _references[:] = pdf_list.references(json.loads(pages))
+    return json.dumps(_references, ensure_ascii=False)
 
 
 def answer(url: str, status: int, body: str) -> None:

@@ -16,7 +16,7 @@
 
 **開網頁就能用，不用安裝：[0smallcat0.github.io/report-workflow/check](https://0smallcat0.github.io/report-workflow/check/)**
 
-選你的 Word 檔，它會列出不存在、連到別篇論文，或已經被撤稿的參考文獻。檔案不會上傳，送出去查的只有參考文獻那幾條。
+選你的 Word 檔或 PDF，它會列出不存在、連到別篇論文，或已經被撤稿的參考文獻。檔案不會上傳，送出去查的只有參考文獻那幾條。
 
 ## 先看它做出來的東西
 

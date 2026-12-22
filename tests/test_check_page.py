@@ -28,15 +28,15 @@ DATACITE = {
 
 def load_web_check():
     before = dict(sys.modules)
-    sys.path.insert(0, str(PACKAGE))
+    sys.path[:0] = [str(PACKAGE), str(ROOT / "docs" / "check")]
     try:
         spec = importlib.util.spec_from_file_location("web_check", ROOT / "docs" / "check" / "web_check.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
     finally:
-        sys.path.remove(str(PACKAGE))
-        for name in ("reference_list", "reference_match"):
+        del sys.path[:2]
+        for name in ("reference_list", "reference_match", "pdf_list"):
             if name not in before:
                 sys.modules.pop(name, None)
 
@@ -99,12 +99,62 @@ class WebCheckTest(unittest.TestCase):
         self.assertFalse([url for url in self.asked if "example.gov" in url.split("?")[0]])
 
 
+def page(*rows, width=600, gap=14):
+    """A PDF page as pdf.js reports it: rows of (x, text), top to bottom."""
+
+    return [width, [[text, x, 700 - i * gap, 5 * len(text), 10] for i, (x, text) in enumerate(rows)]]
+
+
+class PdfTest(unittest.TestCase):
+    def references(self, *pages):
+        return json.loads(load_web_check().load_pdf(json.dumps(pages)))
+
+    def test_a_hanging_indent_tells_the_entries_apart(self):
+        got = self.references(
+            page((50, "The text cites Doe (2020)."), (50, "References"),
+                 (50, "Doe, J. (2020). A study of graph-"), (70, "based networks and compu-"),
+                 (70, "tation. Journal, 1, 2. https://doi.org/10.1234/"), (70, "abc.5"),
+                 (50, "Roe, A. (2021). Another study"), (70, "of things. Journal, 3, 4."), (300, "12")),
+            page((70, "Continued on this page."), (50, "Poe, E. (1845). The raven. Evening Mirror."),
+                 (50, "Appendix"), (50, "Not a reference (2020).")),
+        )
+        self.assertEqual(got, [
+            "Doe, J. (2020). A study of graph-based networks and computation. Journal, 1, 2. https://doi.org/10.1234/abc.5",
+            "Roe, A. (2021). Another study of things. Journal, 3, 4. Continued on this page.",
+            "Poe, E. (1845). The raven. Evening Mirror.",
+        ])
+
+    def test_numbers_and_columns(self):
+        left = page((50, "REFERENCES"), (50, "[1] J. Doe, “A study of"), (65, "networks,” 2020, pp. 3–"), (65, "9."),
+                    (50, "[2] A. Roe, “Another"))
+        right = page((320, "study of things,” 2021."), (320, "[3] E. Poe, “The raven,” 1845."))
+        got = self.references([600, left[1] + right[1]])
+        self.assertEqual(got, [
+            "J. Doe, “A study of networks,” 2020, pp. 3–9.", "A. Roe, “Another study of things,” 2021.",
+            "E. Poe, “The raven,” 1845.",
+        ])
+
+    def test_chinese_lines_join_without_a_space(self):
+        got = self.references(page(
+            (50, "參考文獻"), (50, "王小明（2020）。大學生使用生成式人工智慧撰寫"), (70, "報告之研究。教育學刊，12，1-20。"),
+            (50, "李大同（2021）。另一篇研究。教育學刊，13，1-20。"),
+        ))
+        self.assertEqual(got, [
+            "王小明（2020）。大學生使用生成式人工智慧撰寫報告之研究。教育學刊，12，1-20。",
+            "李大同（2021）。另一篇研究。教育學刊，13，1-20。",
+        ])
+
+    def test_a_pdf_without_a_reference_heading_gives_nothing(self):
+        self.assertEqual(self.references(page((50, "A letter from 2020."), (50, "Yours, J."))), [])
+
+
 class PageTest(unittest.TestCase):
     def test_the_page_may_only_reach_the_registries_it_names(self):
         html = (ROOT / "docs" / "check" / "index.html").read_text(encoding="utf-8")
         allowed = re.search(r"connect-src ([^;]+)", html).group(1).split()
         self.assertEqual(allowed, [
-            "'self'", "https://cdn.jsdelivr.net/pyodide/", "https://doi.org", "https://api.crossref.org",
+            "'self'", "https://cdn.jsdelivr.net/pyodide/", "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/",
+            "https://doi.org", "https://api.crossref.org",
             "https://data.crosscite.org", "https://api.datacite.org", "https://api.openalex.org",
         ])
 
@@ -116,7 +166,7 @@ class PageTest(unittest.TestCase):
             page = module.build(Path(tmp))
             for name in ("reference_list.py", "reference_match.py"):
                 self.assertEqual((page / name).read_bytes(), (PACKAGE / name).read_bytes())
-            for name in ("index.html", "app.js", "style.css", "web_check.py"):
+            for name in ("index.html", "app.js", "style.css", "web_check.py", "pdf_list.py"):
                 self.assertTrue((page / name).is_file())
 
 

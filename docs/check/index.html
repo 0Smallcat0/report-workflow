@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/pyodide/ 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net/pyodide/ https://doi.org https://api.crossref.org https://data.crosscite.org https://api.datacite.org https://api.openalex.org; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/pyodide/ https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/ 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net/pyodide/ https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/ https://doi.org https://api.crossref.org https://data.crosscite.org https://api.datacite.org https://api.openalex.org; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Check the references in a paper · 查參考文獻</title>
-<meta name="description" content="Drop a Word file and see which references do not exist or point to another paper. The file stays in your browser. 查稿子裡的假文獻，檔案不會上傳。">
+<meta name="description" content="Drop a Word file or PDF and see which references do not exist or point to another paper. The file stays in your browser. 查稿子裡的假文獻，檔案不會上傳。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 17l7 8L27 6' fill='none' stroke='%23b3261e' stroke-width='4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,7 +20,7 @@
   <p class="lead" data-t="lead"></p>
 
   <label class="drop" id="drop">
-    <input id="file" type="file" accept=".docx,.md,.txt,.bib">
+    <input id="file" type="file" accept=".docx,.pdf,.md,.txt,.bib">
     <span class="pick" data-t="pick"></span>
     <span class="or" data-t="formats"></span>
   </label>

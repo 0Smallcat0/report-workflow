@@ -1,13 +1,14 @@
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/";
+const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";
 const $ = (id) => document.getElementById(id);
 
 const TEXT = {
   en: {
     title: "Find the references that do not exist",
     lead: "Drop in your paper. Each entry in its reference list is looked up, and you see which ones do not exist, point to another paper, or were retracted.",
-    pick: "Choose your Word file",
-    formats: "or drop it here: .docx, .md, .txt, .bib",
-    pasteTitle: "Paste the reference list instead (for a PDF)",
+    pick: "Choose your Word file or PDF",
+    formats: "or drop it here: .docx, .pdf, .md, .txt, .bib",
+    pasteTitle: "Paste the reference list instead",
     pasteLabel: "Reference list, one entry per line",
     check: "Check",
     example: "Show me with an example",
@@ -16,7 +17,7 @@ const TEXT = {
     copied: "Copied",
     retry: "Ask again",
     limits: "This compares title, authors and year. It does not judge whether a paper supports the sentence that cites it.",
-    measured: "Tested on 104 references checked by hand: of the 33 with a problem it marked 30, of the 71 correct ones it asked a person to look at 15 and called none wrong.",
+    measured: "Tested on 104 references checked by hand: of the 33 with a problem it called 13 wrong and asked you to look at 17; of the 71 correct ones it asked you to look at 15 and called none wrong.",
     evidence: "The test set and the command-line verdicts",
     loading: "Loading the checker…",
     reading: "Reading the file…",
@@ -24,8 +25,8 @@ const TEXT = {
     found: (n) => `${n} reference${n === 1 ? "" : "s"} checked`,
     counts: { bad: (n) => `${n} wrong`, absent: (n) => `${n} not found by title`, look: (n) => `${n} to look at yourself`, wait: (n) => `${n} not asked`, ok: (n) => `${n} fine` },
     none: "No references were found in this file. Paste the reference list into the box above.",
-    broken: "This file could not be read. Save it as .docx again, or paste the reference list into the box above.",
-    pdf: "PDF files cannot be read here. Copy the reference list out of the PDF and paste it into the box above.",
+    broken: "This file could not be read. Save it again as .docx or PDF, or paste the reference list into the box above.",
+    scan: "This PDF holds pictures of its pages, not text. Use the Word file, or paste the reference list into the box above.",
     offline: "The checker could not be loaded. Check the connection and reload the page.",
     group: {
       bad: ["Wrong", ""],
@@ -56,9 +57,9 @@ const TEXT = {
   zh: {
     title: "找出假的參考文獻",
     lead: "把稿子放進來，每一條參考文獻都會拿去查，告訴你哪幾條不存在、連到別篇論文，或已經被撤稿。",
-    pick: "選你的 Word 檔",
-    formats: "也可以直接拖進來：.docx、.md、.txt、.bib",
-    pasteTitle: "改用貼上的（PDF 請用這個）",
+    pick: "選你的 Word 檔或 PDF",
+    formats: "也可以直接拖進來：.docx、.pdf、.md、.txt、.bib",
+    pasteTitle: "改用貼上的",
     pasteLabel: "參考文獻，一行一條",
     check: "開始查",
     example: "先看一個例子",
@@ -67,7 +68,7 @@ const TEXT = {
     copied: "已複製",
     retry: "再查一次",
     limits: "比對的是標題、作者和年份，不判斷那篇論文是否支持你引用它的那句話。",
-    measured: "拿 104 條人工核對過的文獻測過：33 條有問題的標出 30 條；71 條正確的有 15 條請人再看，沒有一條被說成錯的。",
+    measured: "拿 104 條人工核對過的文獻測過：33 條有問題的，13 條直接判錯，17 條請你自己看；71 條正確的，15 條請你自己看，沒有一條被判錯。",
     evidence: "測試資料與指令版逐條結果",
     loading: "正在載入檢查程式…",
     reading: "正在讀檔案…",
@@ -75,8 +76,8 @@ const TEXT = {
     found: (n) => `查了 ${n} 條`,
     counts: { bad: (n) => `${n} 條有錯`, absent: (n) => `${n} 條查不到標題`, look: (n) => `${n} 條要自己看`, wait: (n) => `${n} 條還沒查到`, ok: (n) => `${n} 條沒問題` },
     none: "這個檔案裡找不到參考文獻。請把參考文獻貼到上面的框裡。",
-    broken: "這個檔案讀不了。請另存成 .docx，或把參考文獻貼到上面的框裡。",
-    pdf: "這裡不能讀 PDF。請從 PDF 複製參考文獻，貼到上面的框裡。",
+    broken: "這個檔案讀不了。請另存成 .docx 或 PDF，或把參考文獻貼到上面的框裡。",
+    scan: "這份 PDF 只有頁面的圖片，沒有文字。請改用 Word 檔，或把參考文獻貼到上面的框裡。",
     offline: "檢查程式載入失敗。請確認網路，再重新整理。",
     group: {
       bad: ["有錯", ""],
@@ -128,7 +129,7 @@ function loadChecker() {
     const { loadPyodide } = await import(`${PYODIDE}pyodide.mjs`);
     const [py, ...sources] = await Promise.all([
       loadPyodide({ indexURL: PYODIDE }),
-      ...["reference_list.py", "reference_match.py", "web_check.py"].map(async (name) => {
+      ...["reference_list.py", "reference_match.py", "pdf_list.py", "web_check.py"].map(async (name) => {
         const reply = await fetch(name);
         if (!reply.ok) throw new Error(`${name}: ${reply.status}`);
         return [name, await reply.text()];
@@ -142,6 +143,7 @@ function loadChecker() {
         const raw = data.tobytes();
         try { return JSON.parse(web.load(name, raw)); } finally { raw.destroy?.(); data.destroy(); }
       },
+      loadPdf: (pages) => JSON.parse(web.load_pdf(JSON.stringify(pages))),
       step: (i) => JSON.parse(web.step(i)),
       answer: (url, status, body) => web.answer(url, status, body),
       forget: () => web.forget(),
@@ -149,6 +151,39 @@ function loadChecker() {
   })();
   checker.catch(() => { checker = undefined; });
   return checker;
+}
+
+let pdfReader;
+function loadPdfReader() {
+  pdfReader ??= (async () => {
+    // The worker is loaded as a plain module: a page may not start a worker from another site.
+    const [pdfjs, worker] = await Promise.all([
+      import(`${PDFJS}legacy/build/pdf.min.mjs`), import(`${PDFJS}legacy/build/pdf.worker.min.mjs`),
+    ]);
+    globalThis.pdfjsWorker = worker;
+    return pdfjs;
+  })();
+  pdfReader.catch(() => { pdfReader = undefined; });
+  return pdfReader;
+}
+
+/** Each page as [width, [[text, x, y, width, height], ...]], upright text only. */
+async function pdfPages(pdfjs, bytes) {
+  const task = pdfjs.getDocument({ data: bytes, cMapUrl: `${PDFJS}cmaps/`, cMapPacked: true, isEvalSupported: false, disableFontFace: true });
+  try {
+    const pdf = await task.promise, pages = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      const [left, , right] = page.view;
+      const { items } = await page.getTextContent();
+      pages.push([right - left, items.filter((i) => i.str && Math.abs(i.transform[1]) < 0.01 && i.transform[0] > 0)
+        .map((i) => [i.str, i.transform[4] - left, i.transform[5], i.width, i.height || i.transform[3]])]);
+      page.cleanup();
+    }
+    return pages;
+  } finally {
+    task.destroy();
+  }
 }
 
 // ---- asking the registries, within the rate each one allows ---------------
@@ -233,13 +268,22 @@ async function start(name, bytes) {
   $("out").hidden = false;
   say(t().loading);
   $("out").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  if (/\.pdf$/i.test(name)) return fail("pdf");
-  if (name && !/\.(docx|md|txt|bib)$/i.test(name)) return fail("broken");
-  let tool;
-  try { tool = await loadChecker(); } catch (error) { console.error(error); if (mine === run) fail("offline"); return; }
+  const isPdf = /\.pdf$/i.test(name);
+  if (name && !/\.(docx|pdf|md|txt|bib)$/i.test(name)) return fail("broken");
+  let tool, pdfjs;
+  try { [tool, pdfjs] = await Promise.all([loadChecker(), isPdf && loadPdfReader()]); } catch (error) { console.error(error); if (mine === run) fail("offline"); return; }
   if (mine !== run) return;
   say(t().reading);
-  try { references = tool.load(name, bytes); } catch (error) { console.error(error); return fail("broken"); }
+  try {
+    if (isPdf) {
+      const pages = await pdfPages(pdfjs, bytes);
+      if (mine !== run) return;
+      if (!pages.some(([, pieces]) => pieces.length > 5)) return fail("scan");
+      references = tool.loadPdf(pages);
+    } else {
+      references = tool.load(name, bytes);
+    }
+  } catch (error) { console.error(error); if (mine === run) fail("broken"); return; }
   if (!references.length) return fail("none");
   results = new Array(references.length).fill(null);
   draw();
