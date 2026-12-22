@@ -68,6 +68,14 @@ class WordTests(unittest.TestCase):
         doc.save(self.path)
         self.assertEqual(use_real_bold(self.path), ["整段粗體"])
 
+    def test_latin_letters_set_in_kai_change_too(self):
+        doc = Document()
+        run = _kai(doc.add_paragraph().add_run("COGSHOT 1/8"))
+        run.font.name, run.bold = "標楷體", True
+        doc.save(self.path)
+        self.assertEqual(use_real_bold(self.path), ["COGSHOT 1/8"])
+        self.assertEqual(Document(self.path).paragraphs[0].runs[0].font.name, REAL_BOLD_FONT)
+
     def test_copy_leaves_the_original_alone(self):
         doc = Document()
         _kai(doc.add_paragraph().add_run("重點")).bold = True
