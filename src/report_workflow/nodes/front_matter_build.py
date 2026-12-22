@@ -338,6 +338,11 @@ def _structured_front_matter_from_spec(spec: dict) -> dict:
             for key, value in template_fields.items()
             if str(key).strip() and str(value).strip()
         }
+        # The byline may contain the class and course. Give DOCX metadata the
+        # same explicit name it would get from the outline.
+        for key, value in structured["template_fields"].items():
+            if key.lower() == "author":
+                structured.setdefault("author", value)
     elif template_fields:
         structured.pop("template_fields", None)
     return structured
@@ -604,6 +609,18 @@ def _validate_front_matter(front_matter: dict, report_profile: str) -> list[str]
 #: "Keywords:" above a Chinese title was the renderer's English, not the
 #: author's; a field this table does not know keeps its own key as the label.
 _ZH_FIELD_LABELS = {
+    "author": "作者",
+    "title": "標題",
+    "short_title": "簡短標題",
+    "author_block": "作者",
+    "affiliation": "所屬單位",
+    "affiliation_block": "所屬單位",
+    "correspondence": "通訊作者",
+    "keywords": "關鍵詞",
+    "acknowledgements": "致謝",
+    "funding": "經費來源",
+    "conflict_note": "利益衝突聲明",
+    "lab_section": "實驗班別",
     "student_id": "學號",
     "student_number": "學號",
     "date": "日期",
@@ -649,10 +666,16 @@ def _format_front_matter_markdown(front_matter: dict) -> str:
     template_fields = front_matter.get("template_fields") or {}
     if isinstance(template_fields, dict):
         for key, value in template_fields.items():
+            field = str(key).strip().lower()
+            clean_value = str(value).strip()
+            if field == "author" and any(
+                clean_value in str(front_matter.get(part) or "")
+                for part in ("title", "author_block", "affiliation_block")
+            ):
+                continue
             label = str(key).replace("_", " ").strip().title()
             if zh:
-                label = _ZH_FIELD_LABELS.get(str(key).strip().lower(), label)
-            clean_value = str(value).strip()
+                label = _ZH_FIELD_LABELS.get(field, label)
             if label and clean_value:
                 sections.append(f"**{label}{colon}** {clean_value}")
 

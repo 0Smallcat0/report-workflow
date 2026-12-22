@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- FE and check-draft: Chinese and Latin spellings of a lab unit agree (2.2 克 and 2.2 g), while 2.2 mg and 2.2 公斤 still differ from 2.2 克.
+- `prepare --source-manifest`: `lines` cuts text blocks to the requested ranges and warns when an indivisible block brings in extra lines.
+- DOCX: `--template-field author=...` supplies the creator name and appears only once on the cover. Chinese covers label the author and other built-in fields in Chinese.
+
 ## 4.42.0 - 2026-12-05
 
 Found rewriting a Chinese course report (2026-11-28) and re-running a Chinese policy report and a course report's added section (2026-12-05). Opt-in or bug fixes only; no new profile.

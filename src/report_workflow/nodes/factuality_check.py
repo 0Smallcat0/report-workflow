@@ -363,7 +363,8 @@ _CJK_UNITS = {"十": 10, "百": 100, "千": 1000}
 #: rest of the sentence, so "三季導入" became a number with the unit
 #: "季導入", which nothing could ever match.
 _CJK_NUMBER_RE = re.compile(
-    r"(?<!第)([零〇一二兩三四五六七八九十百千]+(?:點[零〇一二三四五六七八九]+)?)"
+    # 千 in 千克 and 千瓦 belongs to the unit, not a second figure of 1000.
+    r"(?<!第)((?:[零〇一二兩三四五六七八九十百]|千(?![克瓦]))+(?:點[零〇一二三四五六七八九]+)?)"
     r"\s*([a-zA-Z%°]+|[一-鿿]{1,2})"
 )
 
@@ -440,7 +441,8 @@ _CJK_UNIT_WORDS = (
     # 「4 段」 was reported as not stated.
     "段", "級", "级", "隻", "堂", "篇", "題", "题", "歲", "岁",
     # mass / length / volume
-    "公噸", "噸", "吨", "公斤", "公克", "克", "毫克", "公里", "公尺", "公分", "毫米",
+    "公噸", "噸", "吨", "公斤", "千克", "公克", "克", "毫克",
+    "公里", "公尺", "米", "公分", "釐米", "厘米", "毫米", "公厘",
     "英里", "英尺", "公升", "升", "毫升", "立方公尺", "平方公尺", "坪", "畝", "亩",
     # money
     "美元", "歐元", "欧元", "日圓", "日元", "人民幣", "人民币", "新臺幣", "新台幣",
@@ -452,7 +454,8 @@ _CJK_UNIT_WORDS = (
 
 #: Longest first, so 個月 wins over 個 and 公噸 over 噸.
 _CJK_UNIT_RE = re.compile(
-    "(?:%s)" % "|".join(sorted(_CJK_UNIT_WORDS, key=len, reverse=True))
+    r"(?!米[飯饭粉粒酒麵面其色]|升[級级高降溫温]|部分)(?:%s)"
+    % "|".join(sorted(_CJK_UNIT_WORDS, key=len, reverse=True))
 )
 
 _ASCII_UNIT_RE = re.compile(r"[a-zA-Z%°]+")
@@ -575,7 +578,7 @@ def _unit_after(text: str, position: int) -> str:
 #: it is specific to Chinese numerals — "每噸 500 美元" fails with Arabic
 #: digits too.
 _PER_PREFIX_RE = re.compile(
-    r"每\s*(?P<unit>%s)" % "|".join(sorted(_CJK_UNIT_WORDS, key=len, reverse=True))
+    r"每\s*(?P<unit>%s)" % _CJK_UNIT_RE.pattern
 )
 
 #: How far a "每X" may sit from its number. "每噸的成本結構複雜，售價 500 美元"
@@ -1255,6 +1258,11 @@ _UNIT_ALIASES = {
     "tons": "t",
     "噸": "t",
     "公噸": "t",
+    "克": "g", "公克": "g", "毫克": "mg",
+    "公斤": "kg", "千克": "kg",
+    "毫升": "ml", "公升": "l", "升": "l",
+    "公里": "km", "釐米": "cm",
+    "千瓦": "kw", "兆瓦": "mw", "赫茲": "hz", "赫兹": "hz",
     "美元": "usd",
     "美金": "usd",
     "新臺幣": "twd",

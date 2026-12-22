@@ -14,7 +14,10 @@ span enter the ledger, and they keep their original page and line numbers.
 """
 from __future__ import annotations
 
+import hashlib
 import re
+
+from .parsers.source_text import split_source_lines
 
 _RANGE_RE = re.compile(r"^\s*(\d+)\s*(?:[-–~]\s*(\d+))?\s*$")
 
@@ -60,11 +63,52 @@ def _within(number: int, ranges: list) -> bool:
     return any(int(start) <= number <= int(end) for start, end in ranges)
 
 
-def _overlaps(first: int, last: int, ranges: list) -> bool:
-    return any(first <= int(end) and last >= int(start) for start, end in ranges)
+def _select_lines(block: dict, ranges: list, file_name: str, warnings: list[str]) -> list[dict]:
+    if block.get("line_start") is None:
+        return []
+    first = int(block["line_start"])
+    last = int(block.get("line_end") or first)
+    spans = []
+    for start, end in sorted(ranges):
+        start, end = max(first, start), min(last, end)
+        if start > end:
+            continue
+        if spans and start <= spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], end))
+        else:
+            spans.append((start, end))
+    if not spans:
+        return []
+    if spans == [(first, last)]:
+        return [block]
+
+    # Only cut when each line in the parsed text maps to one original line.
+    lines = split_source_lines(block.get("content") or "")
+    if (block.get("page_number") is not None or file_name.lower().endswith(".pdf")
+            or block.get("block_type") == "table" or block.get("table_data") is not None
+            or len(lines) != last - first + 1):
+        if sum(end - start + 1 for start, end in spans) < last - first + 1:
+            warnings.append(
+                f"{file_name}: kept the whole {block.get('block_type', 'block')} at lines "
+                f"{first}-{last}, including extra lines outside the requested range."
+            )
+        return [block]
+
+    pieces = []
+    for start, end in spans:
+        text = "".join(lines[start - first:end - first + 1]).rstrip("\r\n")
+        pieces.append({
+            **block,
+            "block_id": f"{block.get('block_id', 'block')}_L{start}-{end}",
+            "line_start": start, "line_end": end, "content": text,
+            "content_hash": hashlib.sha256(text.encode()).hexdigest()[:16],
+            "quote": text[:200] + ("..." if len(text) > 200 else ""),
+        })
+    return pieces
 
 
-def apply_selection(blocks: list[dict], selection: dict, file_name: str) -> list[dict]:
+def apply_selection(blocks: list[dict], selection: dict, file_name: str,
+                    *, warnings: list[str] | None = None) -> list[dict]:
     """The blocks inside the selection, or an error saying why there are none."""
     kept = list(blocks)
     pages = selection.get("pages")
@@ -83,11 +127,8 @@ def apply_selection(blocks: list[dict], selection: dict, file_name: str) -> list
                 f"{file_name}: 'lines' selects lines of a text file, and this file has no "
                 "line numbers; select 'pages' instead"
             )
-        kept = [
-            block for block in kept
-            if block.get("line_start") is not None
-            and _overlaps(int(block["line_start"]), int(block.get("line_end") or block["line_start"]), lines)
-        ]
+        notices = warnings if warnings is not None else []
+        kept = [piece for block in kept for piece in _select_lines(block, lines, file_name, notices)]
     rows = selection.get("rows")
     if rows:
         if not file_name.lower().endswith((".csv", ".xlsx")):

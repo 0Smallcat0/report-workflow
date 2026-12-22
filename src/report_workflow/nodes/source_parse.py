@@ -157,7 +157,8 @@ def run_source_parse(state: ReportState) -> ReportState:
         selection = entry.get("selection")
         if selection and raw_blocks and is_valid:
             try:
-                kept = apply_selection(raw_blocks, selection, entry.get("file_name", ""))
+                warnings = []
+                kept = apply_selection(raw_blocks, selection, entry.get("file_name", ""), warnings=warnings)
             except SourceSelectionError as error:
                 raise QAHardBlockError(str(error)) from error
             entry["selection_applied"] = {
@@ -165,6 +166,9 @@ def run_source_parse(state: ReportState) -> ReportState:
                 "blocks_kept": len(kept),
                 "blocks_read": len(raw_blocks),
             }
+            if warnings:
+                entry["selection_applied"]["warnings"] = warnings
+                state.runtime.setdefault("warnings", []).extend(warnings)
             raw_blocks = kept
 
         blocks = []
