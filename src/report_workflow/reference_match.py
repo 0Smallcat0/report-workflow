@@ -312,7 +312,8 @@ def cited_years(reference: str) -> list[int]:
 # Identifiers
 
 _DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s\"<>]+)", re.I)
-_ARXIV_RE = re.compile(r"arxiv(?:\.org/(?:abs|pdf)/|\s*:\s*|\s+preprint\s+arxiv:\s*)(\d{4}\.\d{4,5})(v\d+)?", re.I)
+#: DBLP writes an arXiv paper as "CoRR, abs/2210.13438".
+_ARXIV_RE = re.compile(r"(?:arxiv(?:\.org/(?:abs|pdf)/|\s*:\s*|\s+preprint\s+arxiv:\s*)|\bcorr\W+abs/)(\d{4}\.\d{4,5})(v\d+)?", re.I)
 _ARXIV_PLACEHOLDER_RE = re.compile(r"arxiv:\s*\d{4}\.(?:x{3,}|\?{3,})", re.I)
 _DOI_PLACEHOLDER_RE = re.compile(r"\b10\.(?:x{4}|\d{4,9}/x{3,})", re.I)
 
@@ -321,9 +322,11 @@ def extract_doi(reference: str) -> str:
     match = _DOI_RE.search(reference)
     if not match:
         return ""
+    # "https://doi.org/10.1016/x,2013." runs the year on behind the link.
+    doi = re.sub(r"[,;](?:1[89]|20)\d\d[a-z]?$", "", match.group(1).rstrip(".,;)]}>"))
     # A DOI copied from a link keeps its escapes ("5:3%3C305::AID"); doi.org
     # knows it by the characters, and quoting the escape again finds nothing.
-    return urllib.parse.unquote(match.group(1).rstrip(".,;)]}>"))
+    return urllib.parse.unquote(doi)
 
 
 def extract_arxiv(reference: str) -> str:
@@ -390,11 +393,21 @@ def _csl_authors(item: dict[str, Any]) -> tuple[str, ...]:
     return tuple(names)
 
 
+_MARKUP_RE = re.compile(r"</?[a-z][^<>]*>", re.I)
+
+
+def _plain(title: str) -> str:
+    """A registry title without its markup: "PM\\n<sub>2.5</sub>" is written "PM2.5" in a reference."""
+
+    title = re.sub(r"\s*(<su[bp]>)\s*", r"\1", title, flags=re.I)
+    return " ".join(html.unescape(_MARKUP_RE.sub("", title)).split())
+
+
 def _csl_title(item: dict[str, Any]) -> str:
     title = item.get("title") or ""
     if isinstance(title, list):
         title = title[0] if title else ""
-    return str(title)
+    return _plain(str(title))
 
 
 def _retraction(item: dict[str, Any]) -> tuple[bool, str]:
@@ -501,6 +514,10 @@ def search_openalex(reference: str, get: HttpGet = _http_get) -> list[WorkRecord
 _PART_SPLIT_RE = re.compile(r"(?<![\s.][A-Z])(?<!\bet al)[.?!]\s+(?=\S)")
 
 
+#: IEEE and Chicago style put the title in double quotes.
+_QUOTED_TITLE_RE = re.compile(r"[“\"]([^“”\"]{12,300})[”\"]")
+
+
 def guess_title(reference: str) -> str:
     """The part of a reference that is most likely its title, or "" when none is.
 
@@ -509,6 +526,11 @@ def guess_title(reference: str) -> str:
     """
 
     text = re.sub(r"https?://\S+|\bdoi:\s*\S+", " ", reference, flags=re.I)
+    quoted = _QUOTED_TITLE_RE.search(text)
+    # Behind "in" the quotes hold a venue: 'In Proceedings on "I Can't Believe ..."'.
+    venue = quoted and re.search(r"\bin\b", text[: quoted.start()], re.I)
+    if quoted and not venue and len(re.findall(r"[^\W\d_]{2,}", quoted.group(1))) >= 3:
+        return quoted.group(1).strip(" ,.")[:200]
     parts = [part.strip(" \"'“”‘’?") for part in _PART_SPLIT_RE.split(text)]
     for part in [part for part in parts if part][1:]:
         # "In Proceedings of ...", "In: Poster abstracts ...", "(2025)".
@@ -556,7 +578,7 @@ def _openalex_works(params: dict[str, str], get: HttpGet) -> list[WorkRecord]:
         year = item.get("publication_year")
         records.append(
             WorkRecord(
-                title=str(item.get("title") or item.get("display_name") or ""),
+                title=_plain(str(item.get("title") or item.get("display_name") or "")),
                 authors=authors,
                 years=(year,) if isinstance(year, int) else (),
                 source="openalex",
@@ -690,10 +712,11 @@ def _author_prefix(reference: str, prefix_tokens: list[str]) -> str:
     folded = _fold(reference)
     position = 0
     for token in prefix_tokens:
-        found = folded.find(token, position)
-        if found < 0:
+        # The initials "I.-N." can have been joined into the title's word "in".
+        found = re.compile(r"[^\w]*".join(map(re.escape, token))).search(folded, position)
+        if not found:
             break
-        position = found + len(token)
+        position = found.end()
     return reference[:position]
 
 
@@ -769,11 +792,11 @@ def _check_by_search(reference: str, get: HttpGet) -> ReferenceCheck:
         return page
     if verdict is None:
         if errors and not candidates:
-            return ReferenceCheck(UNREACHABLE, f"could not be checked: {'; '.join(errors)}")
+            return ReferenceCheck(UNREACHABLE, f"could not be checked: {'; '.join(dict.fromkeys(errors))}")
         message = "no DOI or arXiv identifier, and no Crossref or OpenAlex record carries its title"
         if errors:
             # Half the search was not made; saying neither index has it would be false.
-            message = f"no DOI or arXiv identifier, and the search was incomplete: {'; '.join(errors)}"
+            message = f"no DOI or arXiv identifier, and the search was incomplete: {'; '.join(dict.fromkeys(errors))}"
         if page is not None:
             return ReferenceCheck(NEEDS_REVIEW, f"{message}; {page.message}", identifier=page.identifier)
         return ReferenceCheck(NEEDS_REVIEW, message)
@@ -871,7 +894,7 @@ def _best_search_verdict(reference: str, candidates: list[WorkRecord]) -> Refere
     # Prefer the closest title, and a record with authors over one without.
     best: ReferenceCheck | None = None
     for _, _, record in sorted(named, key=lambda item: (-item[0], not item[2].authors, item[1])):
-        verdict = _searched(compare(reference, record))
+        verdict = _searched(compare(reference, record), reference)
         if verdict.status == VERIFIED:
             return verdict
         if best is None:
@@ -888,7 +911,18 @@ _TITLE_STOP = {"a", "an", "the", "of", "and", "in", "on", "for", "to", "with", "
 SEARCH_MISMATCH_MIN_TITLE = 5
 
 
-def _searched(verdict: ReferenceCheck) -> ReferenceCheck:
+def _reference_words(reference: str) -> str:
+    return " ".join(_tokens(reference))
+
+
+def _is_container(title: str, words: str) -> bool:
+    """The title stands behind "In" or an editor's name: it is the book, not the chapter the reference cites."""
+
+    at = words.find(" ".join(_title_tokens(title)))
+    return at > 0 and bool(re.search(r"\bin$|\bin\b(?: \S+){0,12} (?:eds?|editors?)(?: \S+)?$", words[:at].strip()))
+
+
+def _searched(verdict: ReferenceCheck, reference: str) -> ReferenceCheck:
     """A search hit is tied to the reference by its text alone, so it must agree on more.
 
     With an identifier the reference itself names the record. A hit found by
@@ -913,6 +947,10 @@ def _searched(verdict: ReferenceCheck) -> ReferenceCheck:
             NEEDS_REVIEW,
             f"{shown} carries this title and authors, but its year ({', '.join(map(str, record.years))}) differs",
             **_evidence(verdict),
+        )
+    if verdict.status == MISMATCH and _is_container(verdict.record.title, _reference_words(reference)):
+        return ReferenceCheck(
+            NEEDS_REVIEW, f"{shown} is the volume it appeared in; no record of the work itself was found", **_evidence(verdict)
         )
     informative = [t for t in _title_tokens(record.title) if t not in _TITLE_STOP]
     if verdict.status == MISMATCH and len(informative) < SEARCH_MISMATCH_MIN_TITLE:

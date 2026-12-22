@@ -440,3 +440,43 @@ class NameParsingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# Found on reference lists of published papers, 2026-12-23
+
+
+def _record(title, *authors, year=2018):
+    return rm.WorkRecord(title=title, authors=authors, years=(year,), source="t", identifier="doi:10.1234/t")
+
+
+def test_a_year_run_on_behind_the_doi_is_not_part_of_it():
+    assert rm.extract_doi("Science, 281, https://doi.org/10.1126/science.281.5374.200,1998.") == "10.1126/science.281.5374.200"
+    assert rm.extract_doi("https://doi.org/10.1016/j.marchem.2008.10.003,2010b") == "10.1016/j.marchem.2008.10.003"
+
+
+def test_markup_in_a_registry_title_is_not_words():
+    title = rm._csl_title({"title": ["Source identification of airborne PM\n            <sub>2.5</sub>\n            at the St. Louis Supersite"]})
+    assert title == "Source identification of airborne PM2.5 at the St. Louis Supersite"
+    check = rm.compare("Lee, J. H. (2018). Source identification of airborne PM2.5 at the St. Louis Supersite.", _record(title, "J. H. Lee"))
+    assert check.status == rm.VERIFIED
+
+
+def test_initials_that_spell_a_title_word_do_not_move_the_authors():
+    title = "Reviews and syntheses: Ocean iron fertilization in the Southern Ocean"
+    check = rm.compare(f"Yoon, J.-E., Kim, K., and Kim, I.-N.: {title}, Biogeosciences, 2018.", _record(title, "Joo-Eun Yoon", "Kitae Kim", "Il-Nam Kim"))
+    assert check.status == rm.VERIFIED
+
+
+def test_the_volume_a_paper_is_in_does_not_accuse_its_authors():
+    reference = "Chow, T. L., & Teugels, J. L. (1979). The sum and maximum of i.i.d. random variables. In P. Mandl and M. Huskova, editors, Proceedings of the Second Prague Symposium on Asymptotic Statistics, pages 81-92."
+    check = rm._best_search_verdict(reference, [_record("Proceedings of the Second Prague Symposium on Asymptotic Statistics", "Paul Feder", "Petr Mandl", year=1980)])
+    assert check.status == rm.NEEDS_REVIEW
+
+
+def test_dblp_names_arxiv_papers_as_corr():
+    assert rm.extract_arxiv("High fidelity neural audio compression. CoRR, abs/2210.13438.") == "2210.13438"
+
+
+def test_a_quoted_title_is_the_title():
+    assert rm.guess_title("I. Goodfellow et al., “Generative adversarial nets,” in Proc. NeurIPS, vol. 27, 2014.") == "Generative adversarial nets"

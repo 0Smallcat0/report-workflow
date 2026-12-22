@@ -29,7 +29,7 @@ _HEADING_RE = re.compile(
 _NEXT_SECTION_RE = re.compile(
     rf"^\s*(#+\s+\S|(?:{_ORDINAL})?(?:appendix\b|附錄|附录)|[{_CJK_DIGITS}]+、\S{{1,12}}\s*$)", re.IGNORECASE
 )
-_MARKER_RE = re.compile(r"^\s*(?:\[\d+\]|［\d+］|\d+[.)、]\s|[-*•]\s)")
+_MARKER_RE = re.compile(r"^\s*(?:\[\d+\]|［\d+］|\(\d{1,3}\)\s+(?=[^\W\d_])|\d+[.)、]\s|[-*•]\s)")
 _YEAR_RE = re.compile(r"(?<!\d)(?:1[89]\d\d|20\d\d)(?!\d)")
 _LINK_RE = re.compile(r"https?://|\b10\.\d{4,9}/|arxiv", re.IGNORECASE)
 

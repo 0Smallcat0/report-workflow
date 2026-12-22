@@ -15,7 +15,8 @@ from statistics import median
 
 import reference_list as rl
 
-_BRACKET_RE = re.compile(r"^\s*[\[［](\d{1,3})[\]］]")
+#: "[12]", or the "(12)" of the American Chemical Society.
+_BRACKET_RE = re.compile(r"^\s*(?:[\[［](?=\d+[\]］])|\((?=\d+\)\s))(\d{1,3})[\]］)]")
 #: "[ADG+16]", the keys of BibTeX's alpha style.
 _KEY_RE = re.compile(r"^\s*\[[A-Z][\w+*]{0,12}\d\d[a-z]?\]")
 _DOT_RE = re.compile(r"^\s*(\d{1,3})[.)、]?\s+(?=\S)")
@@ -34,6 +35,7 @@ _LIFE_RE = re.compile(
     r"^(?:Dr\.? |Prof\.? )?(?:[A-Z][\w.'’\-]*\s){2,5}(?:is|was|received|holds|obtained|works)\s"
     r"(?:an?|the|her|his|Ph\.?D|(?:Full |Associate |Assistant |Senior )?(?:Professor|Lecturer)|currently)\b"
 )
+_CAPTION_RE = re.compile(r"^(?:Figure|Fig\.|Table|圖|表)\s*[A-Z]?\d+\s*[:.：]")
 #: The second half of a compound that keeps its hyphen when a line breaks there.
 _COMPOUND_RE = re.compile(
     r"(?:based|aware|free|level|driven|tuning|tuned|trained|training|scale|shot|language|modal|agent|step|time|end|to|of|"
@@ -169,6 +171,7 @@ def _join(texts: list[str]) -> str:
             continue
         if _LINK_TAIL_RE.search(whole) and (
             whole[-1] in "/-_.=:%" and not re.match(r"[A-Z][a-z]+\s|\(|（", text) or re.match(r"[a-z\d./\-]*[\d/][\w./\-]*\.?$", text)
+            or re.match(r"[a-z\d][\w.\-]*/\S*\d", text)  # "https://arxiv.org/ab" + "s/2210.03629. ICLR 2023"
         ):
             whole += text
         elif re.search(r"[^\W\d_]-$", whole) and text[0].islower():
@@ -197,8 +200,13 @@ def references(pages: list) -> list[str]:
         else:
             entries[-1].append(line.text)
     out = []
+    caption = False
     for entry in entries:
         text = _join(entry)
+        # A figure printed between or behind the entries, down to the next entry.
+        caption = bool(_CAPTION_RE.match(text)) or caption and not (rl._YEAR_RE.search(text) or rl._LINK_RE.search(text))
+        if caption:
+            continue
         if numbered:
             text = _BRACKET_RE.sub("", _KEY_RE.sub("", _DOT_RE.sub("", text, count=1), count=1), count=1).strip()
         out.extend(work for work in rl._split_works(text) if len(work) >= 15)

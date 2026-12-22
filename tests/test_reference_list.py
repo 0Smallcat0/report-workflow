@@ -303,3 +303,10 @@ class WorkflowNodeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_entries_numbered_in_round_brackets():
+    from report_workflow.reference_list import references_from_text
+
+    text = "References\n(1) Lim, D.-W.; Kitagawa, H. Proton Transport. Chem. Rev. 2020, 120\n(16), 8416-8467.\n(2) Huggins, R. A. Simple method. Ionics 2002, 8, 300."
+    assert len(references_from_text(text)) == 2
