@@ -23,6 +23,7 @@ from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 from lxml import etree
 
+from ..cjk_bold import REAL_BOLD_FONT, use_real_bold
 from ..state import ReportState, WORKFLOW_RUNS_DIR
 from ..errors import QAHardBlockError
 from ..language import detect_document_language, localized_section_title
@@ -644,6 +645,17 @@ def _apply_cjk_font(docx_path: str, font: str) -> None:
                 data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
             out.writestr(item, data)
     tmp.replace(docx_path)
+
+
+def _apply_cjk_bold_font(docx_path: str, spec: dict) -> None:
+    """Set bold Chinese in a face with a drawn bold; `cjk_bold_font` picks it.
+
+    Naming the body font itself keeps one font throughout, for a course that
+    asks for 標楷體 in the headings as well.
+    """
+    bold_font = str(spec.get("cjk_bold_font") or "").strip() or REAL_BOLD_FONT
+    if bold_font != str(spec.get("cjk_font") or "").strip():
+        use_real_bold(docx_path, bold_font=bold_font)
 
 
 def reference_docx_error(path: Path) -> str | None:
@@ -2387,6 +2399,9 @@ def run_docx_render(state: ReportState) -> ReportState:
         if has_front_matter:
             _style_front_matter_title(str(final_docx_path), front_matter.get("title", ""))
             _style_front_matter_bylines(str(final_docx_path), front_matter)
+        if cjk_font:
+            # After the title styling: that step makes text bold too.
+            _apply_cjk_bold_font(str(final_docx_path), state.spec)
         _normalize_doc_properties(
             str(final_docx_path), front_matter.get("title", ""), _creator_name(front_matter)
         )
@@ -2398,6 +2413,7 @@ def run_docx_render(state: ReportState) -> ReportState:
             _apply_document_language(str(record_path), detect_document_language(record_md))
             if str(state.spec.get("cjk_font") or "").strip():
                 _apply_cjk_font(str(record_path), str(state.spec["cjk_font"]))
+                _apply_cjk_bold_font(str(record_path), state.spec)
             state.output["calculation_record_docx_path"] = str(record_path)
 
     # --- Post-render validation ---

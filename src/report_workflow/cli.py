@@ -219,6 +219,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="East Asian font for the rendered document, e.g. 標楷體 or DFKai-SB (default: the template's own)",
     )
     prepare.add_argument(
+        "--cjk-bold-font",
+        help="Font for bold Chinese when --cjk-font has no bold weight (default: Microsoft JhengHei)",
+    )
+    prepare.add_argument(
         "--no-toc",
         action="store_true",
         help="Leave the table of contents out of the rendered document",
@@ -284,6 +288,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="East Asian font for the rendered document, e.g. 標楷體 or DFKai-SB (default: the template's own)",
     )
     render.add_argument(
+        "--cjk-bold-font",
+        help="Font for bold Chinese when --cjk-font has no bold weight (default: Microsoft JhengHei)",
+    )
+    render.add_argument(
         "--no-toc",
         action="store_true",
         help="Leave the table of contents out of the rendered document",
@@ -313,6 +321,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--cjk-font",
         help="East Asian font for the rendered document, e.g. 標楷體 or DFKai-SB (default: the template's own)",
+    )
+    run.add_argument(
+        "--cjk-bold-font",
+        help="Font for bold Chinese when --cjk-font has no bold weight (default: Microsoft JhengHei)",
     )
     run.add_argument(
         "--no-toc",
@@ -980,6 +992,7 @@ def main(argv: list[str] | None = None) -> int:
                 notebooklm_storage_path=cfg.notebooklm_storage_path,
                 reference_docx=args.reference_docx,
                 cjk_font=args.cjk_font,
+                cjk_bold_font=args.cjk_bold_font,
                 toc=False if args.no_toc else None,
                 references=False if args.no_references else None,
                 title_break=False if args.no_title_break else None,
@@ -1008,6 +1021,7 @@ def main(argv: list[str] | None = None) -> int:
                 workspace_root=args.workspace_root,
                 reference_docx=args.reference_docx,
                 cjk_font=args.cjk_font,
+                cjk_bold_font=args.cjk_bold_font,
                 toc=False if args.no_toc else None,
                 references=False if args.no_references else None,
                 title_break=False if args.no_title_break else None,
@@ -1032,6 +1046,7 @@ def main(argv: list[str] | None = None) -> int:
                 workspace_root=args.workspace_root,
                 reference_docx=args.reference_docx,
                 cjk_font=args.cjk_font,
+                cjk_bold_font=args.cjk_bold_font,
                 toc=False if args.no_toc else None,
                 references=False if args.no_references else None,
                 title_break=False if args.no_title_break else None,

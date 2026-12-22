@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- DOCX: with `--cjk-font 標楷體` (or another font that has one weight), bold Chinese is set in Microsoft JhengHei, which has a drawn bold. Word outlined the 標楷體 glyphs instead and small bold text smeared together. `--cjk-bold-font` picks another face; naming the body font keeps one font throughout.
 - A web page checks the references of a `.docx` with nothing installed: https://0smallcat0.github.io/report-workflow/check/. It runs the package's own `reference_list` and `reference_match` in the browser; the file is not uploaded. On the 104-reference set it gives the command's verdict on 99; the other 5 are correct references the command verified by opening the web page they link, which a browser may not do, so they are left to the reader.
 - check-references: a numbered Chinese heading (六、參考文獻, 第五章 參考文獻) is recognised, a bibliography made by Word, Zotero or EndNote (a content control) is read, a DOI behind a link is used, entries wrapped by a PDF are joined, and a draft with no reference heading no longer has its paragraphs looked up as references.
 - check-references: a preprint whose title changed at publication (same authors, another title), a shortened title beside its identifier, and several works strung together with semicolons are no longer called somebody else's paper. The 104-reference verdicts do not change.

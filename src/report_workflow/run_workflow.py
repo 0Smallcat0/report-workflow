@@ -363,6 +363,7 @@ def prepare_workflow(
     source_citations: dict[str, dict] | None = None,
     source_selections: dict[str, dict] | None = None,
     cjk_font: str | None = None,
+    cjk_bold_font: str | None = None,
     toc: bool | None = None,
     references: bool | None = None,
     title_break: bool | None = None,
@@ -386,6 +387,9 @@ def prepare_workflow(
             the ledger, with their real page and line numbers.
         cjk_font: East Asian font for the rendered document, e.g. 標楷體 or
             DFKai-SB. Unset keeps the template's own choice.
+        cjk_bold_font: font for bold Chinese when ``cjk_font`` has no bold
+            weight; unset means Microsoft JhengHei. Name ``cjk_font`` again
+            to keep one font throughout.
         toc: ``False`` leaves the table of contents out of the rendered
             document; unset or ``True`` keeps it.
         references: ``False`` leaves the list of references, and the in-text
@@ -397,6 +401,8 @@ def prepare_workflow(
     state = ReportState.new(user_prompt, uploaded_files, output_dir, front_matter=front_matter)
     if cjk_font and str(cjk_font).strip():
         state.spec["cjk_font"] = str(cjk_font).strip()
+    if cjk_bold_font and str(cjk_bold_font).strip():
+        state.spec["cjk_bold_font"] = str(cjk_bold_font).strip()
     if toc is False:
         state.spec["toc"] = False
     if references is False:
@@ -585,6 +591,7 @@ def render_workflow(
     workspace_root: str | None = None,
     reference_docx: str | None = None,
     cjk_font: str | None = None,
+    cjk_bold_font: str | None = None,
     toc: bool | None = None,
     references: bool | None = None,
     title_break: bool | None = None,
@@ -596,6 +603,7 @@ def render_workflow(
             and header/footer the rendered document should follow. Persists
             into the run's spec so later re-renders keep the same template.
         cjk_font: East Asian font name (e.g. 標楷體); persists in the spec.
+        cjk_bold_font: font for bold Chinese; persists in the spec.
         toc: ``False`` drops the table of contents; ``True`` restores it.
         references: ``False`` drops the reference list and the in-text
             citations that point into it; ``True`` restores both.
@@ -605,6 +613,8 @@ def render_workflow(
         state.spec["reference_docx_path"] = str(Path(reference_docx).resolve())
     if cjk_font and str(cjk_font).strip():
         state.spec["cjk_font"] = str(cjk_font).strip()
+    if cjk_bold_font and str(cjk_bold_font).strip():
+        state.spec["cjk_bold_font"] = str(cjk_bold_font).strip()
     if toc is False:
         state.spec["toc"] = False
     elif toc is True:

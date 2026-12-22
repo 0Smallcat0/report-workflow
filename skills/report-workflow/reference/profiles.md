@@ -73,7 +73,9 @@ There is no course profile; a course report runs under `custom`:
 There is no policy profile either; run under `custom`, map the headings onto
 blueprint ids as above, and set `"voice": "first_person"` on each section
 written in the policymaker's own voice (「我的主張是…」「我要求…」). Pass the
-requested `cjk_font`, and `toc=False` when no contents page is wanted. Cited
+requested `cjk_font`, and `toc=False` when no contents page is wanted. Bold
+Chinese then comes out in Microsoft JhengHei, because 標楷體 has no bold weight;
+when the course asks for 標楷體 in the headings too, pass it as `cjk_bold_font`. Cited
 claims still need evidence; the other register checks still apply.
 
 ## Admissions Profiles
