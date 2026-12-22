@@ -169,7 +169,7 @@ def _join(texts: list[str]) -> str:
     for text in (t.strip() for t in texts[1:]):
         if not text:
             continue
-        if _LINK_TAIL_RE.search(whole) and (
+        if _LINK_TAIL_RE.search(whole) and not (whole[-1].isalnum() and re.match(r"(?:19|20)\d\d[a-z]?\.?$", text)) and (
             whole[-1] in "/-_.=:%" and not re.match(r"[A-Z][a-z]+\s|\(|（", text) or re.match(r"[a-z\d./\-]*[\d/][\w./\-]*\.?$", text)
             or re.match(r"[a-z\d][\w.\-]*/\S*\d", text)  # "https://arxiv.org/ab" + "s/2210.03629. ICLR 2023"
         ):

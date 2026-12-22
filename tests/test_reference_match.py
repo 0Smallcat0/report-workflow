@@ -478,5 +478,24 @@ def test_dblp_names_arxiv_papers_as_corr():
     assert rm.extract_arxiv("High fidelity neural audio compression. CoRR, abs/2210.13438.") == "2210.13438"
 
 
+def test_a_record_short_of_authors_does_not_accuse():
+    title = "The design of avalanche protection dams"
+    reference = f"Johannesson, T., Gauer, P., and Issler, D.: {title}, 2018. https://doi.org/10.1234/t"
+    for authors in (("European Commission. Directorate General for Research",), ("N",), ("Tomas Johannesson",)):
+        assert rm.compare(reference, _record(title, *authors)).status == rm.NEEDS_REVIEW
+    assert rm.compare(reference, _record(title, "Ann Smith", "Bo Jones")).status == rm.MISMATCH
+
+
+def test_a_junior_is_not_an_author():
+    title = "Toward better understanding of the contiguous rain area method"
+    assert rm.compare(f"Ebert, E. E. and Gallus Jr., W. A.: {title}, 2018.", _record(title, "E. Ebert", "W. Gallus")).status == rm.VERIFIED
+
+
+def test_a_title_inside_a_longer_title_is_another_work():
+    reference = "Hoff, M., and Brisse, H.: La vegetation rudérale de la Nouvelle-Calédonie et des îles Loyauté Pacifique sud, 1983."
+    check = rm._best_search_verdict(reference, [_record("La Nouvelle-Calédonie et des îles Loyauté Pacifique", "Jean Rallu", year=1983)])
+    assert check.status == rm.NEEDS_REVIEW
+
+
 def test_a_quoted_title_is_the_title():
     assert rm.guess_title("I. Goodfellow et al., “Generative adversarial nets,” in Proc. NeurIPS, vol. 27, 2014.") == "Generative adversarial nets"

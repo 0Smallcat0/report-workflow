@@ -118,7 +118,7 @@ Registry answers were recorded on the run date, and the title tags of the web pa
 | P3 R58 | problematic | mismatch | arXiv:2205.01068 is “OPT: Open Pre-trained Transformer Language Models” by Zhang et al. (2022); Jiang, Kos are not among its authors |
 | P3 R59 | problematic | mismatch | arXiv:2302.13971 is “LLaMA: Open and Efficient Foundation Language Models” by Touvron et al. (2023); Stone, Albert are not among its authors |
 | P3 R60 | verified | needs_review | no DOI or arXiv identifier, and no Crossref or OpenAlex record carries its title; the page it links is titled “llama3/MODEL_CARD.md at main · meta-llama/llama3”, which the reference does not name |
-| P3 R61 | verified | needs_review | doi:10.1002/9781118445112.stat05402 is “Importance Sampling” by Kong (2014); note on is not among its authors |
+| P3 R61 | verified | needs_review | note on not among the authors of doi:10.1002/9781118445112.stat05402; year differs from doi:10.1002/9781118445112.stat05402 (2014) |
 | P3 R62 | verified | verified | matches doi:10.18653/v1/W19-8609: title, authors |
 | P3 R63 | verified | verified | matches arXiv:1707.06347: title, authors |
 | P3 R64 | verified | verified | matches arXiv:2501.12948: title, authors |

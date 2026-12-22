@@ -218,11 +218,11 @@ def title_score(reference: str, title: str) -> tuple[float, int]:
 
 
 _INITIALS_RE = re.compile(r"^(?:[A-ZÀ-ɏ]\.?[\s\-]*){1,4}$")
-_AUTHOR_STOP = {"and", "et", "al", "in", "eds", "ed", "editor", "editors", "with", "others"}
+_AUTHOR_STOP = {"and", "et", "al", "in", "eds", "ed", "editor", "editors", "with", "others", "jr", "sr", "ii", "iii"}
 #: Words that make an author an organisation, which has no surname to compare.
 _ORG_RE = re.compile(
     r"\b(?:Institute|Institut|Foundation|Association|Organi[sz]ation|Society|University|Department|"
-    r"Ministry|Agency|Office|Council|Commission|Committee|Bureau|Center|Centre|Corporation|Company|"
+    r"Ministry|Agency|Panel|Directorate|Office|Council|Commission|Committee|Bureau|Center|Centre|Corporation|Company|"
     r"Inc|Ltd|LLC|Board|Authority|Administration|Laboratory|Consortium|Academy|Federation|Union|"
     r"Observatory|Forum|Programme|Parliament|Government)\b"
 )
@@ -649,7 +649,9 @@ def compare(reference: str, record: WorkRecord, *, identifier: str = "") -> Refe
     # The authors differ when the first cited author, two cited authors, or
     # half of them are not the record's. One stray name among several is more
     # often a typo than an invention, and is left to a person.
-    if score >= TITLE_STRONG and missing and (
+    # A record that lists only an institution, or only some of the cited people,
+    # is short of authors; it does not say the others are invented.
+    if score >= TITLE_STRONG and missing and not _lists_fewer_authors(ref_tokens_text, record) and (
         first_author_missing or len(missing) >= 2 or len(missing) * 2 >= cited
     ):
         return ReferenceCheck(
@@ -679,6 +681,15 @@ def compare(reference: str, record: WorkRecord, *, identifier: str = "") -> Refe
     if not reasons:
         reasons.append(f"title matches {where} but neither authors nor year could be compared")
     return ReferenceCheck(NEEDS_REVIEW, "; ".join(reasons), **common)
+
+
+def _lists_fewer_authors(author_text: str, record: WorkRecord) -> bool:
+    """No person on the record is missing from the reference's authors."""
+
+    cited = set(_tokens(author_text))
+    people = [name for name in record.authors if not _ORG_RE.search(name)]
+    surnames = [[t for t in _tokens(name) if len(t) > 1][-1:] for name in people]
+    return all(not surname or surname[0] in cited for surname in surnames)
 
 
 def _names_record_authors(reference: str, record: WorkRecord) -> bool:
@@ -922,6 +933,15 @@ def _is_container(title: str, words: str) -> bool:
     return at > 0 and bool(re.search(r"\bin$|\bin\b(?: \S+){0,12} (?:eds?|editors?)(?: \S+)?$", words[:at].strip()))
 
 
+def _is_inside_title(reference: str, title: str) -> bool:
+    """The record's title follows a word of the reference's own, longer title: "végétation de la Nouvelle-Calédonie"."""
+
+    _, start, have = _title_match(reference, title)
+    before = _author_prefix(reference, have[:start]) if start > 0 else ""
+    word = re.search(r"([^\W\d_]+)$", before)
+    return bool(word) and word.group(1).islower() and word.group(1) not in _AUTHOR_STOP
+
+
 def _searched(verdict: ReferenceCheck, reference: str) -> ReferenceCheck:
     """A search hit is tied to the reference by its text alone, so it must agree on more.
 
@@ -952,6 +972,8 @@ def _searched(verdict: ReferenceCheck, reference: str) -> ReferenceCheck:
         return ReferenceCheck(
             NEEDS_REVIEW, f"{shown} is the volume it appeared in; no record of the work itself was found", **_evidence(verdict)
         )
+    if verdict.status == MISMATCH and _is_inside_title(reference, record.title):
+        return ReferenceCheck(NEEDS_REVIEW, f"{shown} carries only part of its title", **_evidence(verdict))
     informative = [t for t in _title_tokens(record.title) if t not in _TITLE_STOP]
     if verdict.status == MISMATCH and len(informative) < SEARCH_MISMATCH_MIN_TITLE:
         return ReferenceCheck(NEEDS_REVIEW, verdict.message, **_evidence(verdict))
