@@ -224,7 +224,8 @@ _ORG_RE = re.compile(
     r"\b(?:Institute|Institut|Foundation|Association|Organi[sz]ation|Society|University|Department|"
     r"Ministry|Agency|Panel|Directorate|Office|Council|Commission|Committee|Bureau|Center|Centre|Corporation|Company|"
     r"Inc|Ltd|LLC|Board|Authority|Administration|Laboratory|Consortium|Academy|Federation|Union|"
-    r"Observatory|Forum|Programme|Parliament|Government)\b"
+    r"Observatory|Forum|Programme|Parliament|Government|Collaborat(?:ion|ors)|Investigators|"
+    r"Partnership|(?:Study|Working|Research|Writing) Group)\b"
 )
 
 

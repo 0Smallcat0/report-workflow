@@ -486,6 +486,12 @@ def test_a_record_short_of_authors_does_not_accuse():
     assert rm.compare(reference, _record(title, "Ann Smith", "Bo Jones")).status == rm.MISMATCH
 
 
+def test_a_study_group_has_no_surname():
+    title = "Benchmarking progress in non-communicable diseases"
+    reference = f"NCD Countdown 2030 Collaborators. {title}. Lancet. 2018."
+    assert rm.compare(reference, _record(title, "James E Bennett", "Olivia Driscoll")).status != rm.MISMATCH
+
+
 def test_a_junior_is_not_an_author():
     title = "Toward better understanding of the contiguous rain area method"
     assert rm.compare(f"Ebert, E. E. and Gallus Jr., W. A.: {title}, 2018.", _record(title, "E. Ebert", "W. Gallus")).status == rm.VERIFIED
