@@ -54,7 +54,7 @@ const TEXT = {
     etal: " et al.",
   },
   zh: {
-    title: "找出稿子裡不存在的參考文獻",
+    title: "找出假的參考文獻",
     lead: "把稿子放進來，每一條參考文獻都會拿去查，告訴你哪幾條不存在、連到別篇論文，或已經被撤稿。",
     pick: "選你的 Word 檔",
     formats: "也可以直接拖進來：.docx、.md、.txt、.bib",
