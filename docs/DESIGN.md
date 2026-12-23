@@ -151,9 +151,9 @@ Out-of-domain evidence
 ([`benchmarks/evidence/halueval_qa_2026-07-15/summary.md`](../benchmarks/evidence/halueval_qa_2026-07-15/summary.md),
 reproducible via `python scripts/run_external_benchmark.py --check`): the
 zero-schema `verify()` adapter over the public HaluEval QA dataset — 10,000
-pairs nobody here authored — yields a 0.06% false-positive rate (6/10,000,
-each inspected and characterized), 99.7% precision per block verdict, 23.2%
-overall recall, and 66.7% recall on the numeric subset. HaluEval's
+pairs nobody here authored — yields a 0.09% false-positive rate (9/10,000,
+each inspected and characterized), 99.6% precision per block verdict, 24.9%
+overall recall, and 37.2% recall on the numeric subset. HaluEval's
 hallucinations are open-domain entity swaps, the class §6 places outside
 lexical checking, so the transferable claim is the fail-closed discipline
 rather than the recall: out of domain, the gates almost never cry wolf, and
