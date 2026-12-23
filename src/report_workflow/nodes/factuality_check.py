@@ -466,7 +466,7 @@ _ASCII_UNIT_RE = re.compile(r"[a-zA-Z%°]+")
 #: is still an ampere.
 _ENGLISH_FUNCTION_WORDS = frozenset({
     "and", "or", "with", "of", "to", "the", "an", "for", "at", "on", "by",
-    "from", "as", "is", "are", "was", "were", "than", "that", "which", "while", "but",
+    "from", "a", "as", "is", "are", "was", "were", "than", "that", "which", "while", "but",
 })
 
 #: A number, unit optional. It has to be optional: a date written "2025-06"
@@ -538,7 +538,8 @@ def _unit_after(text: str, position: int) -> str:
     if match.group(0) in ("筆", "笔") and _NOT_A_COUNTER_RE.match(stripped, match.end()):
         return ""
     unit = _APOSTROPHE_SUFFIX_RE.sub("", match.group(0))
-    if not unit or unit in _ENGLISH_FUNCTION_WORDS:
+    # "300 answered" counts nothing: a past-tense verb is no unit.
+    if not unit or unit in _ENGLISH_FUNCTION_WORDS or re.fullmatch(r"(?!hundred)[a-z]{4,}ed", unit):
         return ""
     if unit.casefold() == "per":
         per = _PER_WORD_RE.match(text, position + offset)
@@ -1226,6 +1227,19 @@ def _value_tolerance(value: float) -> float:
     a claim of 1.17E-12 matched evidence of 1.17E-13.
     """
     return abs(value * 0.01) + min(1e-9, abs(value) * 1e-6)
+
+
+def _rounds_to(claim_num: str, evidence_num: str) -> bool:
+    """Is the claim the evidence figure, or that figure rounded to the claim's last digit?
+
+    24.79 is within 1% of 24.97 and is a typing error, not a rounding.
+    """
+    bare = claim_num.lstrip("~").replace(",", "")
+    exponent = re.search(r"[eE]([+-]?\d+)$", bare)
+    zeros = 0 if "." in bare or exponent else len(bare) - len(bare.rstrip("0"))
+    step = 10.0 ** (zeros - _decimal_places(claim_num) + (int(exponent.group(1)) if exponent else 0))
+    value = _normalize_number_str(claim_num)
+    return abs(value - _normalize_number_str(evidence_num)) <= 0.5 * step + abs(value) * 1e-9
 
 
 def _same_value(claim_val: float, evidence_num: str) -> bool:
@@ -2004,6 +2018,8 @@ def _content_overlap_findings(
             # Allow 1% tolerance for floating point
             if abs(claim_val - ev_val) > _value_tolerance(claim_val):
                 continue
+            if _decimal_places(num_str) <= _decimal_places(ev_num) and not _rounds_to(num_str, ev_num):
+                continue
             if claim_val != ev_val and _decimal_places(num_str) > _decimal_places(ev_num):
                 # Within tolerance, but the claim states more decimal places
                 # than the evidence provides: "3.53%" is not a rounding of
@@ -2461,6 +2477,11 @@ def run_factuality_check_fs(
             continue
 
         available = _extract_numbers_with_unit(_spell_out_sentence_numbers(" ".join(sentences)))
+        # "for six weeks" states the claim's 6 weeks.
+        available += _extract_numbers_with_unit(re.sub(
+            r"\b(?:" + "|".join(_NUMBER_UNITS) + r")\b",
+            lambda match: str(_NUMBER_UNITS[match.group(0)]), " ".join(sentences),
+        ))
         if state is not None and outline is not None:
             available.extend(_bound_figure_numbers(state, claim_id, outline))
 
@@ -3165,7 +3186,10 @@ def _user_supplied_text(state: ReportState, run_dir: Path) -> dict[str, str]:
             return [text for item in value for text in strings(item)]
         return [str(value)] if isinstance(value, (str, int, float)) and not isinstance(value, bool) else []
 
-    front = _load_json(run_dir / "front_matter.json")
+    front = {
+        key: value for key, value in (_load_json(run_dir / "front_matter.json") or {}).items()
+        if key not in ("title", "short_title")  # the author's words: checked, not a source
+    }
     base = _load_json(run_dir / "base_document_sections.json")
     return {
         "the request": str(state.spec.get("user_prompt") or ""),
@@ -3256,8 +3280,9 @@ def run_factuality_check(state: ReportState) -> ReportState:
         # Imported here: draft_check, whose figure reader this uses, imports this module.
         from .prose_check import prose_results
 
+        title = str((_load_json(run_dir / "front_matter.json") or {}).get("title") or "").strip()
         fu_results, prose_counts = prose_results(
-            merged_text,
+            f"# {title}\n\n{merged_text}" if title else merged_text,
             evidence_ledger,
             [] if revision_sidecar_mode else claim_matrix.get("claims", []),
             _load_json(run_dir / "section_drafts" / "figure_plan.json"),

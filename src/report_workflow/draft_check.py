@@ -213,7 +213,7 @@ _CJK_CROSS_REFERENCE_RE = re.compile(r"[表圖图式]\s*\d+(?:[.-]\d+)*|第\s*\d
 #: β1 and pass@1 are names too.
 _IDENTIFIER_RE = re.compile(r"(?<![\w\-‐@])[A-Za-zα-ωΑ-Ω][A-Za-z\-‐_@]*\d[\w\-‐@]*")
 _CHEMICAL_RE = re.compile(r"^(?:CO2|CH4|N2O|H2O|O2|NO2|SO2|PM2|PM10)", re.IGNORECASE)
-_SINGLE_QUOTED_RE = re.compile(r"‘([^’]{4,200})’")
+_SINGLE_QUOTED_RE = re.compile(r"‘([^’]{4,200})’|(?<![\w'])'([A-Za-z][^'\n]{3,199})'(?![\w'])")
 _ELLIPSIS_RE = re.compile(r"…|\.\s?\.\s?\.|\[[^\]]*\]")
 
 
@@ -605,6 +605,20 @@ _UNIT_FOLD = {
     "months": "month", "years": "year", "yr": "year", "yrs": "year",
     "天": "day", "日": "day", "年": "year", "月": "month", "週": "week", "周": "week",
 }
+#: "12 volts" is the source's 12 V.
+_UNIT_NAMES = {
+    "gram": "g", "kilogram": "kg", "milligram": "mg", "tonne": "t", "pound": "lb",
+    "metre": "m", "kilometre": "km", "centimetre": "cm", "millimetre": "mm", "nanometre": "nm", "mile": "mi",
+    "litre": "l", "millilitre": "ml", "volt": "v", "millivolt": "mv", "kilovolt": "kv",
+    "amp": "a", "ampere": "a", "milliamp": "ma", "watt": "w", "kilowatt": "kw", "megawatt": "mw", "gigawatt": "gw",
+    "joule": "j", "kilojoule": "kj", "megajoule": "mj", "pascal": "pa", "kilopascal": "kpa", "megapascal": "mpa",
+    "millisecond": "ms", "kilobyte": "kb", "megabyte": "mb", "gigabyte": "gb", "terabyte": "tb", "decibel": "db",
+}
+_UNIT_FOLD.update({name + end: unit for name, unit in _UNIT_NAMES.items() for end in ("", "s")})
+_UNIT_FOLD.update({
+    name[:-2] + "er" + end: unit for name, unit in _UNIT_NAMES.items() if name.endswith(("metre", "litre")) for end in ("", "s")
+})
+_UNIT_FOLD.update({"foot": "ft", "feet": "ft", "hertz": "hz", "kilohertz": "khz", "megahertz": "mhz", "gigahertz": "ghz"})
 
 
 def _unit_parts(unit: str) -> list[str]:
@@ -630,6 +644,11 @@ def units_agree(claim_unit: str, source_unit: str) -> bool:
     return True
 
 
+def _exponent(number: str) -> int:
+    match = re.search(r"[eE]([+-]?\d+)$", number)
+    return int(match.group(1)) if match else 0
+
+
 def states(claim_number: str, source_number: str) -> bool:
     """Does the source figure say what the sentence says, at the sentence's precision?
 
@@ -643,10 +662,11 @@ def states(claim_number: str, source_number: str) -> bool:
         stated = _normalize_number_str(source_number)
     except ValueError:
         return False
-    places = _decimal_places(claim_number)
-    if places > _decimal_places(source_number):
-        return abs(claimed - stated) <= 1e-9 * max(1.0, abs(claimed))
-    return abs(claimed - stated) <= 0.5 * 10 ** -places + 1e-9 * max(1.0, abs(claimed))
+    # The last digit of 3.2e-4 is worth 1e-5, not 0.1.
+    places = _decimal_places(claim_number) - _exponent(claim_number)
+    if places > _decimal_places(source_number) - _exponent(source_number):
+        return abs(claimed - stated) <= 1e-9 * abs(claimed)
+    return abs(claimed - stated) <= 0.5 * 10.0 ** -places + 1e-9 * abs(claimed)
 
 
 def states_amount(claim_number: str, claim_scale: int, source_number: str, source_scale: int) -> bool:
@@ -716,6 +736,9 @@ def unit_supports(claim_unit: str, source_unit: str) -> bool:
     claim = _unit_parts(claim_unit)[0] if claim_unit else ""
     if claim in _MEASURES and claim != "%":
         return bool(source_unit) and _unit_parts(source_unit)[0] in _MEASURES
+    # "20 periods" is not the source's 20 mm, nor "35 students" its 35 minutes.
+    if len(claim) > 3 and claim.endswith("s") and source_unit and _unit_parts(source_unit)[0] in _MEASURES:
+        return False
     return True
 
 

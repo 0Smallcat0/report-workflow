@@ -1,3 +1,4 @@
+import ast
 import json
 import importlib.util
 import re
@@ -33,10 +34,17 @@ from report_workflow.state import ReportState, WORKFLOW_RUNS_DIR
 
 
 def _counted_tests() -> int:
-    """How many tests this suite declares, counted once for every page that says so."""
+    """How many tests unittest runs, counted once for every page that says so.
+
+    Counting every "def test_" in the text also counted fixture source inside
+    strings and a second definition of the same name: 11 more than unittest ran.
+    """
     return sum(
-        len(re.findall(r"^\s+def test_\w+", path.read_text(encoding="utf-8"), re.M))
+        len({item.name for item in node.body
+             if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test_")})
         for path in sorted(Path("tests").glob("test_*.py"))
+        for node in ast.parse(path.read_text(encoding="utf-8")).body
+        if isinstance(node, ast.ClassDef)
     )
 
 

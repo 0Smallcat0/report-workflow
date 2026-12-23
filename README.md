@@ -11,7 +11,7 @@ mcp-name: io.github.0Smallcat0/report-workflow
 
 [![CI](https://github.com/0Smallcat0/report-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/0Smallcat0/report-workflow/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
-![Tests](https://img.shields.io/badge/tests-1663%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-1668%20passing-brightgreen)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **繁體中文說明 → [README.zh-TW.md](README.zh-TW.md)**
@@ -19,10 +19,13 @@ mcp-name: io.github.0Smallcat0/report-workflow
 **Give your AI the files you already have and one sentence about what you need.
 Get back a Word document you can hand in.**
 
-If the AI writes a figure your files do not state, no document is made until it
-is corrected. Same for a quotation that is not word for word in them, or a paper
-cited in the text that none of your sources names. You are told which sentence
-and why. The abstract, headings, captions and charts are checked too.
+Before the Word file is made, the tool looks up the figures, links, (Name, Year)
+citations and quoted passages of three or more words in your files and your
+request: in the title, abstract, text, headings, captions, tables and footnotes.
+When it does not find one, no document is made until that is corrected, and you
+are told which sentence and why. It finds the figure; it cannot tell whether the
+figure is given for the right group or in the right direction
+([what gets through](#what-it-cannot-do)).
 
 **You bring**: a spreadsheet of measurements, a Word handout, a page of notes —
 whatever you already have. Plus one sentence, like "write a lab report on this".
@@ -237,10 +240,17 @@ understood your data. If the AI writes a smooth sentence that gets your result
 backwards, that sentence goes through.
 
 **A wrong figure can also get through** when your files state that same figure
-about something close to it: another column, another row, a neighbouring year.
-Counts up to ten written as words ("three reasons") and rounded shares in words
-("about a third") are not checked. A figure
-only you know has to be in your files or in your request, or it is stopped.
+about something close to it: another column, another row, a neighbouring year,
+the other group. So can one that happens to be the difference or the share of
+two others in its sentence. Not checked at all: numbers up to ten in words or as
+an order ("three reasons", "the 5th run"), fractions and rounded shares in words
+("about a third"), and citations without a year. A figure only you know has to
+be in your files or in your request, or it is stopped.
+
+We attacked it with 85 planted faults and 113 honest sentences, hard ones on
+purpose. 4.43.0 let 32 of the faults through and stopped 39 of the honest
+sentences; the repair in 4.43.1, measured the same way before its last small
+changes, 18 and 19. Read the document before you hand it in.
 
 We measured that limit instead of talking around it: 46 hand-checked attempts to
 sneak something false past it and 27 true claims it must let through, plus

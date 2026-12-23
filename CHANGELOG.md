@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.43.1 - 2026-12-23
+
+A second test of the prose check, 85 planted faults and 113 honest sentences, hard ones on purpose: 4.43.0 let 32 faults into the .docx and stopped 39 honest sentences. With this repair, before the last changes to units, links and number columns: 18 and 19.
+
+- FE: 24.79 is no longer accepted for the source's 24.97. A claim within 1% has to be the source's figure rounded to the claim's last digit.
+- FU reads the report's title, and a figure in the title no longer clears the same figure in the body. **A title with a figure that is in no source file or request is now stopped.**
+- FU stops: a link no source carries, "(Halliday, n.d.)" that no source names, an author found only inside another word ("Dent" in "students"), an invented passage in single quotation marks, dollars for euros, per cent for percentage points, another month, another power of ten, 35 students for the source's 35 minutes.
+- FU no longer stops: a date, exponent, minus sign, 八成, "1 234 567" or "1.2 million" written another way than the source; 12 volts for 12 V; 1.5 L for a cited 1,500 mL; a share, difference, rise or fall worked out from two figures the sentence states.
+- What still gets through is in the README: a true figure given for the wrong group or direction, a wrong one that equals a difference or share of two others in its sentence, numbers up to ten in words or as an order ("the 5th run"), citations without a year.
+- The test count on the front page is the number unittest runs; it counted test names inside strings and was 11 too high.
+
 ## 4.43.0 - 2026-12-23
 
 - FU, a new checker, reads the prose. With 4.42.0 an outside tester planted six faults and five reached the .docx, because the checkers read the claim list and not the text: a cited sentence with another figure, an uncited figure, an invented "(Smith, 2019)", an abstract that disagreed with the source, wrong figures in a table caption. All six now stop the run. FU reads sentences, headings, table rows, table captions and figure titles, captions and notes, and names the sentence, the figure and the evidence that states it when there is one. **A draft that passed before may now be stopped**: a figure only you know has to be in a source file, the request or the front matter.

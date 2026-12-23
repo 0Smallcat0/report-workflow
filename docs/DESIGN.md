@@ -75,10 +75,12 @@ The gate stack, in pipeline order
   citations must share vocabulary (bilingual evidence rows qualify) or block.
 - **FU — the prose itself.** The checkers above read the claim list. FU reads
   the text that will be printed: every sentence, heading, table row, table
-  caption, and figure title, caption and note. A figure has to be stated by the
-  evidence cited there, or by a source, the request or the front matter that
-  shares the sentence's words. An author-year citation typed in the text has to
-  name a source. A quotation has to be word for word. It is as lexical as the
+  caption, and figure title, caption and note, and the title. A figure has to be
+  stated by the evidence cited there, or by a source, the request or the front
+  matter (not its title) that shares the sentence's words, or follow from two
+  figures of its sentence that are (a difference, share, rise or fall). An
+  author-year citation or a link typed in the text has to be in a source. A
+  quotation has to be word for word. It is as lexical as the
   rest: a figure the cited evidence states about something else passes.
 - **FD — provenance-weighted wording.** Sentence wording strength
   (`measured` / `hedged` / `weak`) must be permitted by the weakest evidence

@@ -38,6 +38,8 @@ from ..draft_check import (
     _quotations,
     _quote_segments,
     _markdown_body,
+    _decimal_places,
+    _unit_parts,
     _sentence_terms,
     _table_rows_as_text,
     check_date,
@@ -70,6 +72,7 @@ _TIMES_MARK = "\ue001"
 _TIMES_SIGN_RE = re.compile(r"(?<=[A-Za-z0-9)\]])\*(?=[A-Za-z0-9(\[])")
 
 _URL_RE = re.compile(r"(?:https?://|www\.|doi:\s*|10\.\d{4,9}/)[^\s，。；）)\]]+", re.IGNORECASE)
+_LINK_RE = re.compile(r"(?<!!)\[([^\]]+)\]\(((?:https?://|doi:)[^)\s]+)[^)]*\)")
 _CODE_SPAN_RE = re.compile(r"`[^`\n]*`")
 _FENCE_RE = re.compile(r"^\s*(?:```|~~~).*?^\s*(?:```|~~~)\s*$", re.MULTILINE | re.DOTALL)
 _HEADING_RE = re.compile(r"^\s*#{1,6}\s+(.*)$", re.MULTILINE)
@@ -101,7 +104,9 @@ _CONVENTION_RE = re.compile(
     r"\b9[059]\s*%\s*(?=(?:confidence|CI\b|信賴|信心|置信))"
     r"|\b(?:version|ver\.?|v|Python|Windows|MATLAB|Excel|Office|Word)\s*\d+(?:\.\d+)*\b"
     r"|(?<![\d.])\d{1,2}(?=-(?:point|step|page|part|way|item)\b)"
-    r"|第\s*\d+",
+    r"|第\s*\d+"
+    # "the 3rd run" is a count up to ten, like "the third run"; "the 17th century" is a period.
+    r"|\b(?:1st|2nd|3rd|[4-9]th|10th)\b|\b\d{1,2}(?:st|nd|rd|th)(?=[ -]centur)",
     re.IGNORECASE,
 )
 
@@ -147,10 +152,10 @@ _STRUCTURE_COUNT_RE = re.compile(
 )
 
 #: (Smith, 2019) · (Smith & Lee, 2020; Rae et al., 2021) · （王小明，2020）
-_PAREN_RE = re.compile(r"[(（]([^()（）]*?(?:19|20)\d{2}[a-z]?[^()（）]*)[)）]")
+_PAREN_RE = re.compile(r"[(（]([^()（）]*?(?:(?:19|20)\d{2}[a-z]?|n\.d\.)[^()（）]*)[)）]")
 _PAREN_ITEM_RE = re.compile(
     r"^\s*(?:see(?: also)?|e\.g\.,?|cf\.|參見|見|參考)?\s*(?P<name>[^\d,，;；]{2,80}?(?:,\s*(?:&|and)\s*[^\d,，;；]{2,40})?)"
-    r"\s*[,，]?\s*(?P<year>(?:19|20)\d{2})[a-z]?(?:\s*[,，:：]\s*(?:pp?\.|頁|第).*)?\s*$"
+    r"\s*[,，]?\s*(?P<year>(?:19|20)\d{2}|n\.d\.)[a-z]?(?:\s*[,，:：]\s*(?:pp?\.|頁|第).*)?\s*$"
 )
 #: Smith (2019) · Smith and Lee (2020) · Hoffmann et al. (2022) · 王小明（2020）
 _NARRATIVE_RE = re.compile(
@@ -164,6 +169,89 @@ _MONTHS = frozenset(
 )
 
 
+_MONTH_NUMBERS = {name: index for index, name in enumerate(
+    "january february march april may june july august september october november december".split(), 1)}
+_MONTH = "(" + "|".join(name.title() for name in _MONTH_NUMBERS) + ")"
+_ENGLISH_DATE_RE = re.compile(
+    rf"(?<![\d.])(\d{{1,2}})(?:st|nd|rd|th)?\s+{_MONTH}\b(?:,?\s+(\d{{4}})\b)?"
+    rf"|\b{_MONTH}\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(\d{{4}})\b)?"
+)
+_TENTHS_RE = re.compile(r"(?<![\d一二三四五六七八九十])([1-9一二三四五六七八九])\s*成(?![員立為功本果績長分人熟品就交])")
+_SPACED_THOUSANDS_RE = re.compile(r"(?<![\d.,])\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3}){2,}(?![.,]?\d)")
+_RAISED_EXPONENT_RE = re.compile(r"(?<=[A-Za-z])[⁺⁻]?[⁰¹²³⁴-⁹]+")
+
+
+def _canonical(text: str, *, source: bool = False) -> str:
+    """One spelling for a figure the draft and the source may write differently."""
+
+    def date(match: re.Match) -> str:
+        day, month, year = (
+            (match.group(1), match.group(2), match.group(3)) if match.group(1)
+            else (match.group(5), match.group(4), match.group(6))
+        )
+        number = _MONTH_NUMBERS[month.lower()]
+        return (f"{year}-{number:02d}-{int(day):02d}" if year else f"{number}/{int(day)}") + f" {month}"
+
+    text = _ENGLISH_DATE_RE.sub(date, text)
+    text = re.sub(r"\bminus\s+(?=\d)", "-", text)
+    text = re.sub(r"(?<![\d.,])(\d+(?:\.\d+)?)\s+(hundred|million|billion)\b",
+                  lambda m: f"{m.group(1)}E{ {'hundred': 2, 'million': 6, 'billion': 9}[m.group(2)] }", text)
+    # In a source "10 200 300" may be one number or three columns: read both.
+    text = _SPACED_THOUSANDS_RE.sub(
+        lambda m: (f"{m.group(0)} " if source else "") + re.sub(r"\s", "", m.group(0)), text)
+    text = _TENTHS_RE.sub(lambda m: f"{'一二三四五六七八九'.find(m.group(1)) + 1 or int(m.group(1))}0%", text)
+    return _RAISED_EXPONENT_RE.sub(" ", text)
+
+
+#: What a figure is a figure of, where both sides say: dollars or euros, per cent or points.
+_CURRENCY_BEFORE_RE = re.compile(r"(USD|US\$|EUR|€|GBP|£|JPY|CNY|TWD|NT\$)\s*$")
+_KIND_AFTER_RE = re.compile(r"\s*(percentage points?|個?百分點|%|per\s?cent|USD|EUR|GBP|JPY|CNY|TWD|euros?|dollars?)", re.IGNORECASE)
+_KINDS = {"us$": "usd", "dollar": "usd", "€": "eur", "euro": "eur", "£": "gbp", "nt$": "twd", "per cent": "%",
+          "percent": "%", "percentage point": "points", "百分點": "points", "個百分點": "points"}
+
+
+def _kind(text: str, start: int, end: int) -> str:
+    match = _CURRENCY_BEFORE_RE.search(text[max(0, start - 6):start]) or _KIND_AFTER_RE.match(text, end)
+    word = match.group(1).lower() if match else ""
+    return _KINDS.get(word.rstrip("s"), word.rstrip("s"))
+
+
+_CONVERSIONS = {("l", "ml"): 1000, ("kg", "g"): 1000, ("g", "mg"): 1000, ("km", "m"): 1000, ("m", "cm"): 100,
+                ("m", "mm"): 1000, ("cm", "mm"): 10, ("h", "min"): 60, ("min", "s"): 60, ("kpa", "pa"): 1000}
+
+
+def _converts(number: str, unit: str, other: str, other_unit: str) -> bool:
+    """1.5 L is the source's 1,500 mL."""
+
+    claim, source = _unit_parts(unit), _unit_parts(other_unit)
+    factor = _CONVERSIONS.get((claim[0], source[0])) or 1 / _CONVERSIONS.get((source[0], claim[0]), float("inf"))
+    if not factor or claim[1:] != source[1:]:
+        return False
+    slack = 0.5 * 10 ** -_decimal_places(number) + 1e-9
+    return abs(float(number.replace(",", "")) - float(other.replace(",", "")) / factor) <= slack
+
+
+def _computed(number: str, unit: str, stated: list[tuple[str, str]]) -> bool:
+    """75% beside "18 of 24", 13 beside 138 and 125: worked out from figures the sentence states."""
+
+    slack = 0.5 * 10 ** -_decimal_places(number) + 1e-9
+    value = float(number.replace(",", ""))
+    for first, first_unit in stated:
+        for second, second_unit in stated:
+            a, b = float(first.replace(",", "")), float(second.replace(",", ""))
+            percent = _unit_parts(unit)[0] == "%"
+            alike = not first_unit or not second_unit or _units_match(first_unit, second_unit)
+            if percent and alike and "%" not in (first_unit, second_unit) and 0 < a < b:
+                # A share, a fall and a rise.
+                if any(abs(value - 100 * part) <= slack for part in (a / b, (b - a) / b, (b - a) / a)):
+                    return True
+            if a > b and unit and _units_match(unit, first_unit) and _units_match(unit, second_unit):
+                if abs(value - (a - b)) <= slack:
+                    return True
+    return False
+
+
+_POWER_NAMES = {"2": " hundred", "6": " million", "9": " billion"}
 _SCALE_NAMES = {10**3: "千", 10**4: "萬", 10**8: "億", 10**12: "兆"}
 
 
@@ -212,6 +300,8 @@ def draft_passages(merged_text: str, figure_plan: dict | None = None) -> list[Pa
             if caption.strip():
                 passages.append(Passage(caption.strip(), f"table caption in “{section}”", {table_id}))
         block = _OTHER_MARKER_RE.sub(" ", _TABLE_RE.sub(" ", block))
+        # The reader can click a link whose address the text does not show.
+        block = _LINK_RE.sub(r"\1 \2", block)
         # List items and table rows end where their line does.
         block = re.sub(r"\n(?=\s*(?:[-*+]\s|\d{1,2}[.)、]\s|[（(]\d{1,2}[)）]))", "\n\n", block)
         block = _TIMES_SIGN_RE.sub(_TIMES_MARK, _CITE_RE.sub(_CITE_MARK, block))
@@ -266,7 +356,7 @@ def _figures(text: str) -> tuple[str, list[tuple[str, str, int, int]]]:
     text = _MATH_RE.sub(_formula_values, text)
     text = _URL_RE.sub(" ", _CODE_SPAN_RE.sub(" ", text))
     text = _strip_author_years(text)
-    text = _APPROXIMATE_SHARE_RE.sub("某", text)
+    text = _canonical(_APPROXIMATE_SHARE_RE.sub("某", text))
     text = _SMALL_ENGLISH_NUMERAL_RE.sub("some", _SMALL_CJK_NUMERAL_RE.sub("某", text))
     text = _STRUCTURE_COUNT_RE.sub(" ", _spell_out(_spell_out_sentence_numbers(text)))
     text = _INLINE_LIST_NUMBER_RE.sub(" ", _CONVENTION_RE.sub(" ", _ISO_STANDARD_RE.sub(" ", text)))
@@ -323,19 +413,22 @@ class Evidence:
         self.texts: dict[str, str] = {}
         self.names: dict[str, str] = {}
         by_file: dict[str, list[str]] = {}
+        originals: list[str] = []
         for entry in ledger:
             if not isinstance(entry, dict):
                 continue
-            text = _evidence_text(entry)
+            original = _evidence_text(entry)
+            text = _canonical(original, source=True)
             evidence_id = str(entry.get("evidence_id") or "")
             name = str(entry.get("source_file_name") or "source")
             self.texts[evidence_id] = text
             self.names[evidence_id] = " ".join([name, _citation_text(entry)])
             by_file.setdefault(name, []).append(text)
+            originals.append(original)
             if entry.get("table_id"):
                 self.texts.setdefault(str(entry["table_id"]), text)
         self.claims: list[tuple[set[str], str]] = [
-            ({str(eid) for eid in claim.get("evidence_ids") or []}, str(claim.get("claim_text") or ""))
+            ({str(eid) for eid in claim.get("evidence_ids") or []}, _canonical(str(claim.get("claim_text") or ""), source=True))
             for claim in claims
             if isinstance(claim, dict)
             and str(claim.get("status", "supported")).lower() not in BLOCKING_CLAIM_STATUSES
@@ -345,13 +438,14 @@ class Evidence:
         claim_texts = [text for _ids, text in self.claims]
         if claim_texts:
             self.sources.append(_source("claim_matrix.json", claim_texts))
-        self.sources += [_source(name, [text]) for name, text in self.extra.items()]
+        self.sources += [_source(name, [_canonical(text, source=True)]) for name, text in self.extra.items()]
         # A paper's title in quotation marks is quoted from its citation.
-        self.quotable = self.sources + [_source("citations", list(dict.fromkeys(self.names.values())))]
+        self.quotable = self.sources + [_source("originals", [*originals, *self.extra.values()])] + [_source("citations", list(dict.fromkeys(self.names.values())))]
         self._figures: dict[str, tuple[str, list]] = {}
         self._bibliography = [
             f"{self.names.get(eid, '')} {text}" for eid, text in self.texts.items()
         ] + list(self.extra.values())
+        self._links = " ".join(self._bibliography).lower()
 
     def _read(self, text: str) -> tuple[str, list[tuple[str, str, int, int]]]:
         if text not in self._figures:
@@ -362,10 +456,18 @@ class Evidence:
         texts = [f"{self.texts[eid]} {self.names.get(eid, '')}" for eid in evidence_ids if eid in self.texts]
         return texts + [text for ids, text in self.claims if ids & evidence_ids]
 
-    def states_nearby(self, number: str, unit: str, scale: int, texts: list[str]) -> bool:
+    def states_link(self, link: str) -> bool:
+        bare = re.sub(r"^(?:https?://)?(?:www\.|dx\.)?(?:doi\.org/|doi:\s*)?", "", link.lower())
+        return bare.rstrip(".,;:/") in self._links
+
+    def states_nearby(self, number: str, unit: str, scale: int, texts: list[str], kind: str = "") -> bool:
         for text in texts:
             read, figures = self._read(text)
-            for other, other_unit, _start, end in figures:
+            for other, other_unit, start, end in figures:
+                if kind and _kind(read, start, end) not in ("", kind):
+                    continue
+                if scale == 1 and _converts(number, unit, other, other_unit):
+                    return True
                 # "180 respondents" is the source's 180 students; 180 hours is not.
                 agree = _units_match(unit, other_unit) or unit_supports(unit, other_unit)
                 if agree and states_amount(number, scale, other, cjk_scale(read, end)):
@@ -393,7 +495,12 @@ class Evidence:
         return ", ".join(sorted(candidates, key=candidates.get)[:3])
 
     def names_work(self, surnames: list[str], year: str) -> bool:
-        return any(year in text and all(name.lower() in text.lower() for name in surnames)
+        def named(name: str, text: str) -> bool:
+            # (Dent, 2025) is not named by "students".
+            edge = r"[^\W\d_]" if name.isascii() else r"(?!)"
+            return bool(re.search(rf"(?<!{edge}){re.escape(name)}(?!{edge})", text, re.IGNORECASE))
+
+        return any((year in text or year == "n.d.") and all(named(name, text) for name in surnames)
                    for text in self._bibliography)
 
 
@@ -478,6 +585,10 @@ def check_prose(passages: list[Passage], evidence: Evidence) -> tuple[list[dict]
             segments = _quote_segments(phrase)
             if segments and find_quote(phrase, segments, evidence.quotable) is None:
                 problems.append(f"the quotation “{phrase}” is not in the sources word for word")
+        for link in _URL_RE.findall(passage.text):
+            link = re.split(r"[<>\"“”「」『』《》、|]", link)[0].rstrip(".,;:!?'’*_")
+            if not evidence.states_link(link):
+                problems.append(f"the link {link} is in no source")
         read, figures = _figures(passage.text)
         near = evidence.near(passage.evidence_ids)
         latin, cjk = _sentence_terms(passage.text)
@@ -491,20 +602,30 @@ def check_prose(passages: list[Passage], evidence: Evidence) -> tuple[list[dict]
                 in_date.update(inside)
                 written = read[d_start:d_end].strip()
                 problems.append(f"the date {written} is in no source")
-        for index, (number, unit, _start, end) in enumerate(figures):
+        stated: list[tuple[str, str]] = []
+        unplaced: list[tuple[str, str, str]] = []
+        for index, (number, unit, start, end) in enumerate(figures):
             counts["figures_checked"] += 1
             if index in in_date:
                 continue
             scale = cjk_scale(read, end)
-            if evidence.states_nearby(number, unit, scale, near):
+            kind = _kind(read, start, end)
+            if evidence.states_nearby(number, unit, scale, near, kind):
+                stated.append((number, unit))
                 continue
             sentence = DraftSentence(0, passage.text, [(number, unit)], [], latin, cjk, {(number, unit): scale})
-            if check_figure(number, unit, sentence, evidence.sources).status == FOUND:
+            place = check_figure(number, unit, sentence, evidence.sources)
+            there = place.location
+            if place.status == FOUND and (
+                not kind or there is None or _kind(there.reading.text, there.start, there.end) in ("", kind)
+            ):
+                stated.append((number, unit))
                 counts["figures_cited_elsewhere"] += bool(passage.evidence_ids)
                 continue
             holders = evidence.cites_exactly(number, unit, scale)
             closest = evidence.nearest(number, near)
-            label = f"{number}{_SCALE_NAMES.get(scale, '')}{_spaced(unit)}"
+            written = re.sub(r"E([269])$", lambda m: _POWER_NAMES[m.group(1)], number)
+            label = f"{written}{_SCALE_NAMES.get(scale, '')}{_spaced(unit)}"
             if holders:
                 hint = (
                     f" ({', '.join(holders[:3])} states it beside other words: "
@@ -512,7 +633,8 @@ def check_prose(passages: list[Passage], evidence: Evidence) -> tuple[list[dict]
                 )
             else:
                 hint = f" (the evidence cited there states {closest})" if closest else ""
-            problems.append(f"{label} is in no source beside this sentence's words{hint}")
+            unplaced.append((number, unit, f"{label} is in no source beside this sentence's words{hint}"))
+        problems += [problem for number, unit, problem in unplaced if not _computed(number, unit, stated)]
         if problems and passage.text not in seen:
             seen.add(passage.text)
             shown = passage.text if len(passage.text) <= 160 else passage.text[:157] + "..."
