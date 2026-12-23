@@ -942,6 +942,28 @@ def _pandoc_warnings(stderr: str) -> list[str]:
     return warnings_found
 
 
+#: A multiplication sign between two terms: 2*pi*sqrt(L/g). Not ``**bold**``.
+_TIMES_SIGN_RE = re.compile(r"(?<=[A-Za-z0-9)\]])\*(?=[A-Za-z0-9(\[])")
+#: Code, math and link targets keep their characters as written.
+_VERBATIM_RE = re.compile(
+    r"^(?:```|~~~).*?^(?:```|~~~)\s*?$|`[^`\n]+`|\$\$.+?\$\$|\$(?=\S)[^$\n]*?\S\$(?!\d)|\]\([^)\n]*\)",
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def _escape_times_signs(markdown: str) -> str:
+    """Keep the asterisks of a formula written in plain text.
+
+    Markdown reads the pair in ``T = 2*pi*sqrt(L/g)`` as emphasis, and the
+    delivered report printed "T = 2pisqrt(L/g)" with an italic pi.
+    """
+    out, last = [], 0
+    for match in _VERBATIM_RE.finditer(markdown):
+        out += [_TIMES_SIGN_RE.sub(r"\\*", markdown[last:match.start()]), match.group(0)]
+        last = match.end()
+    return "".join(out) + _TIMES_SIGN_RE.sub(r"\\*", markdown[last:])
+
+
 def _render_via_pandoc(
     md_path: str,
     output_path: str,
@@ -961,7 +983,8 @@ def _render_via_pandoc(
         logger.warning("[DOCX_RENDER] pandoc not found on PATH; falling back to python-docx")
         return False
 
-    cmd = [pandoc, str(md_path), "-o", str(output_path)]
+    markdown = _escape_times_signs(Path(md_path).read_text(encoding="utf-8"))
+    cmd = [pandoc, "--from", "markdown", "-o", str(output_path)]
 
     # Use reference doc for styling if available
     ref_doc = reference_doc if reference_doc is not None else _REFERENCE_DOC
@@ -983,6 +1006,7 @@ def _render_via_pandoc(
     try:
         result = subprocess.run(
             cmd,
+            input=markdown,
             capture_output=True,
             text=True,
             timeout=120,

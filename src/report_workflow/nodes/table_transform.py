@@ -199,6 +199,25 @@ def _is_time_header(header: str) -> bool:
     return text[:3] in {month[:3] for month in MONTH_ALIASES}
 
 
+_PERIOD_LABEL_RE = re.compile(
+    r"\d{4}(?:[-/ ]?(?:\d{1,2}|q[1-4]))?(?:[-/]\d{1,2})?|q[1-4](?:\s*\d{2,4})?|\d{2}\s*q[1-4]"
+    r"|(?:day|week|month|quarter|year|period)\s*\d+"
+)
+
+
+def _is_period_label(header: str) -> bool:
+    """Does this header name one period (2024, Q1, March, Week 3), not a measure of time?
+
+    ``time_10_periods_s`` and ``period_s`` are two readings of a pendulum; read
+    as two points in time they turned its table on its side.
+    """
+    text = re.sub(r"[_\s]+", " ", _clean(header).casefold()).strip()
+    if _PERIOD_LABEL_RE.fullmatch(text):
+        return True
+    word = re.match(r"[a-z]+", text)
+    return bool(word) and word.group(0) in MONTH_ALIASES
+
+
 def _two_or_four_digit_year(value: str) -> int | None:
     if not re.fullmatch(r"\d{2}|\d{4}", value):
         return None
@@ -376,7 +395,7 @@ def _wide_time_to_series(rows: list[list[Any]]) -> tuple[list[list[Any]], list[s
     if len(headers) < 3 or len(rows) < 3:
         return rows, [], []
     time_headers = headers[1:]
-    if not all(_is_time_header(header) for header in time_headers):
+    if not all(_is_period_label(header) for header in time_headers):
         return rows, [], []
     if not all(_is_numeric_column(rows, index) for index in range(1, len(headers))):
         return rows, [], []

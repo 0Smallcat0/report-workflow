@@ -163,6 +163,10 @@ class FeatureInfo:
 class FeatureDiscovery:
     """Result of feature discovery — what the agent should show/ask."""
     features: list[FeatureInfo]
+    language: str = "en"  # the language the questions are written in: "en" or "zh"
+
+    def _say(self, en: str, zh: str) -> str:
+        return zh if self.language == "zh" else en
 
     @property
     def available_features(self) -> list[FeatureInfo]:
@@ -191,8 +195,9 @@ class FeatureDiscovery:
                     # API key exists, just ask to enable
                     prompts.append({
                         "feature_id": f.feature_id,
-                        "question": (
-                            f"要啟用「{f.name}」嗎？{f.description}"
+                        "question": self._say(
+                            f"Turn on {f.name}? {f.description}",
+                            f"要啟用「{f.name}」嗎？{f.description}",
                         ),
                         "requires_user_input": [],
                         "action": "pass enable_research=True to start_report",
@@ -202,14 +207,19 @@ class FeatureDiscovery:
                     # No API key — need user to provide one
                     prompts.append({
                         "feature_id": f.feature_id,
-                        "question": (
+                        "question": self._say(
+                            f"Turn on {f.name}? {f.description}\n"
+                            "   No search API key is set up yet.",
                             f"要啟用「{f.name}」嗎？{f.description}\n"
-                            f"   目前尚未設定任何搜尋 API key。"
+                            f"   目前尚未設定任何搜尋 API key。",
                         ),
                         "requires_user_input": [
                             {
                                 "field": "api_key",
-                                "hint": "請提供 Tavily API Key（推薦，至 tavily.com 註冊取得）",
+                                "hint": self._say(
+                                    "Provide your Tavily API key (recommended, sign up at tavily.com)",
+                                    "請提供 Tavily API Key（推薦，至 tavily.com 註冊取得）",
+                                ),
                                 "hint_en": "Provide your Tavily API key (recommended, sign up at tavily.com)",
                                 "env_var": "TAVILY_API_KEY",
                                 "save_to": ".env",
@@ -228,17 +238,22 @@ class FeatureDiscovery:
                     # notebooklm-py installed — ALWAYS ask for notebook URL
                     prompts.append({
                         "feature_id": f.feature_id,
-                        "question": (
+                        "question": self._say(
+                            f"Turn on {f.name}? {f.description}\n"
+                            "   Each report needs the address of its own NotebookLM notebook.",
                             f"要啟用「{f.name}」嗎？{f.description}\n"
-                            f"   每次報告需要指定對應的 NotebookLM 筆記本網址。"
+                            f"   每次報告需要指定對應的 NotebookLM 筆記本網址。",
                         ),
                         "requires_user_input": [
                             {
                                 "field": "notebooklm_notebook_url",
-                                "hint": (
+                                "hint": self._say(
+                                    "Provide the NotebookLM notebook URL or ID for this report\n"
+                                    "   e.g. https://notebooklm.google.com/notebook/xxxxxxxx\n"
+                                    "   or just the notebook ID: xxxxxxxx",
                                     "請提供此報告對應的 NotebookLM 筆記本網址或 ID\n"
                                     "   例如: https://notebooklm.google.com/notebook/xxxxxxxx\n"
-                                    "   或直接提供 notebook ID: xxxxxxxx"
+                                    "   或直接提供 notebook ID: xxxxxxxx",
                                 ),
                                 "hint_en": (
                                     "Provide the NotebookLM notebook URL or ID for this report"
@@ -258,8 +273,9 @@ class FeatureDiscovery:
                     # notebooklm-py not installed
                     prompts.append({
                         "feature_id": f.feature_id,
-                        "question": (
-                            f"要設定「{f.name}」嗎？需要先安裝: {', '.join(f.missing_setup)}"
+                        "question": self._say(
+                            f"Set up {f.name}? It needs: {', '.join(f.missing_setup)}",
+                            f"要設定「{f.name}」嗎？需要先安裝: {', '.join(f.missing_setup)}",
                         ),
                         "requires_user_input": [],
                         "setup_commands": f.install_commands,
@@ -274,7 +290,10 @@ class FeatureDiscovery:
                     continue
                 prompts.append({
                     "feature_id": f.feature_id,
-                    "question": f"要設定「{f.name}」嗎？需要: {', '.join(f.missing_setup)}",
+                    "question": self._say(
+                        f"Set up {f.name}? It needs: {', '.join(f.missing_setup)}",
+                        f"要設定「{f.name}」嗎？需要: {', '.join(f.missing_setup)}",
+                    ),
                     "requires_user_input": [],
                     "setup_commands": f.install_commands,
                     "action": f"After setup, set {f.config_flag}=true",
@@ -298,6 +317,7 @@ class FeatureDiscovery:
 def discover_features(
     enable_research: bool = False,
     enable_notebook_sync: bool = False,
+    language: str = "en",
 ) -> FeatureDiscovery:
     """Scan the environment and return what optional features are available.
 
@@ -306,9 +326,14 @@ def discover_features(
     1. Tell the user what tools to install
     2. Ask the user whether to enable available features
     3. Show what's already configured
+
+    ``language`` ("en" or "zh") is the language of the texts meant for the user.
     """
     import importlib.util
     import os
+
+    def say(en: str, zh: str) -> str:
+        return zh if language == "zh" else en
 
     features: list[FeatureInfo] = []
 
@@ -322,19 +347,28 @@ def discover_features(
     has_any_key = has_tavily or has_serper or has_serpapi or has_browser_mcp
 
     if not has_any_key:
-        research_missing.append("至少一個搜尋 API key (TAVILY_API_KEY 建議)")
-        research_install.append(
+        research_missing.append(say(
+            "at least one search API key (TAVILY_API_KEY recommended)",
+            "至少一個搜尋 API key (TAVILY_API_KEY 建議)",
+        ))
+        research_install.append(say(
+            'write the API key into the .env file: TAVILY_API_KEY=<tavily-api-key>  '
+            '(or set the environment variable)',
             '將 API key 寫入 .env 檔案：TAVILY_API_KEY=<tavily-api-key>  '
-            '(或設定環境變數)'
-        )
+            '(或設定環境變數)',
+        ))
 
     features.append(FeatureInfo(
         feature_id="web_research",
-        name="外部網路研究 (Web Research)",
+        name=say("web research", "外部網路研究 (Web Research)"),
         description=(
-            "自動搜尋驗證被標記為 blocked/disputed 的 claim，"
-            "交叉比對外部來源並升級驗證狀態。"
-            f" 目前後端狀態: Tavily={'✓' if has_tavily else '✗'}"
+            say(
+                "Searches the web for claims marked blocked or disputed and compares them "
+                "with outside sources. Search services set up: ",
+                "自動搜尋驗證被標記為 blocked/disputed 的 claim，"
+                "交叉比對外部來源並升級驗證狀態。 目前後端狀態: ",
+            )
+            + f"Tavily={'✓' if has_tavily else '✗'}"
             f" Serper={'✓' if has_serper else '✗'}"
             f" SerpAPI={'✓' if has_serpapi else '✗'}"
         ),
@@ -350,16 +384,17 @@ def discover_features(
     nb_install: list[str] = []
     has_notebooklm_py = importlib.util.find_spec("notebooklm") is not None
     if not has_notebooklm_py:
-        nb_missing.append("notebooklm-py 套件")
+        nb_missing.append(say("the notebooklm-py package", "notebooklm-py 套件"))
         nb_install.append("pip install notebooklm-py")
     # We don't hard-require auth here — the node handles that
 
     features.append(FeatureInfo(
         feature_id="notebook_sync",
-        name="NotebookLM 知識同步",
-        description=(
+        name=say("NotebookLM sync", "NotebookLM 知識同步"),
+        description=say(
+            "Connects a Google NotebookLM notebook and asks it questions about the sources.",
             "連接 Google NotebookLM 筆記本，同步來源資料上下文並執行分析問題，"
-            "豐富報告的知識基礎。"
+            "豐富報告的知識基礎。",
         ),
         enabled=enable_notebook_sync,
         ready=has_notebooklm_py,
@@ -385,10 +420,12 @@ def discover_features(
 
     features.append(FeatureInfo(
         feature_id="pandoc_render",
-        name="Pandoc DOCX 渲染",
-        description=(
+        name=say("Pandoc DOCX rendering", "Pandoc DOCX 渲染"),
+        description=say(
+            "Pandoc makes the DOCX (contents page, tables, academic layout). Without it a "
+            "limited python-docx converter is used.",
             "使用 pandoc 產生高品質 DOCX（含目錄、表格、學術排版）。"
-            "若未安裝則退回至有限的 python-docx 轉換器。"
+            "若未安裝則退回至有限的 python-docx 轉換器。",
         ),
         enabled=True,  # Always enabled when available
         ready=has_pandoc,
@@ -407,10 +444,11 @@ def discover_features(
 
     features.append(FeatureInfo(
         feature_id="mermaid_diagrams",
-        name="Mermaid 圖表轉換",
-        description=(
+        name=say("Mermaid diagrams", "Mermaid 圖表轉換"),
+        description=say(
+            "Turns mermaid diagrams into PNG pictures. Without it they stay as code blocks.",
             "將 mermaid 語法自動轉換為 PNG 圖片。"
-            "若未安裝則保留為原始程式碼區塊。"
+            "若未安裝則保留為原始程式碼區塊。",
         ),
         enabled=True,
         ready=has_mmdc,
@@ -419,7 +457,7 @@ def discover_features(
         config_flag="(always enabled when installed)",
     ))
 
-    return FeatureDiscovery(features=features)
+    return FeatureDiscovery(features=features, language=language)
 
 
 def run_preflight_checks(state: ReportState) -> ReportState:

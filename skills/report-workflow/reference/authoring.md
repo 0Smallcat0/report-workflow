@@ -225,6 +225,12 @@ id mapping to fill in: an earlier version required `answers` by index and
 - Do not mark publishable claims as `blocked`, `unverified`, or `disputed`.
 - Statistical claims require quantitative evidence.
 - Every evidence-backed sentence must include `[CITE:<evidence_id>]`.
+- FU reads the prose itself, cited or not: abstract, headings, table rows,
+  captions, figure titles. A figure no source states, an author-year citation no
+  source names, or a quotation that is not word for word blocks the run. A
+  figure the user told you, or read off an image-only page, goes into a source
+  file (or the request) first; a computed one goes through
+  `register_derived_evidence`.
 - `sentence_map.jsonl` citation IDs must match the Markdown `[CITE:]` markers.
 - For sentences supported by multiple entries, emit separate markers such as
   `[CITE:E001] [CITE:E002]`. Legacy `[CITE:E001,E002]` is accepted by validation,

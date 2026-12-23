@@ -846,6 +846,15 @@ def check_quote(quote: str, sources: list[Source]) -> ItemResult:
     segments = _quote_segments(quote)
     if not segments:
         return ItemResult("quote", quote, NOT_FOUND, message="the quotation has no words to look for")
+    return find_quote(quote, segments, sources) or ItemResult(
+        "quote", quote, NOT_FOUND, message=_closest_quote(segments, sources)
+    )
+
+
+def find_quote(quote: str, segments: list[str], sources: list[Source]) -> ItemResult | None:
+    """Where the quotation stands word for word, or None. A plain search: the
+    closest wording, which costs a comparison with every page, is check_quote's."""
+
     for source in sources:
         for index, page in enumerate(source.pages):
             for reading_index, reading in enumerate(page.readings):
@@ -864,7 +873,7 @@ def check_quote(quote: str, sources: list[Source]) -> ItemResult:
                         "quote", quote, FOUND,
                         Location(source, page.number, reading, start, len(reading.text), end_page=following.number),
                     )
-    return ItemResult("quote", quote, NOT_FOUND, message=_closest_quote(segments, sources))
+    return None
 
 
 def _closest_quote(segments: list[str], sources: list[Source]) -> str:

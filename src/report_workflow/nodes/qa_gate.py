@@ -36,7 +36,8 @@ def format_blocked_factuality_hint(factuality_report: dict, blocked_count: int) 
         f"factuality blocked claims: {blocked_count} "
         f"({'; '.join(blocked_parts)}). "
         f"Fix the named artifact: claim_matrix.json for a claim id, "
-        f"sentence_map.jsonl for a sentence id (wording_strength), or "
+        f"sentence_map.jsonl for a sentence id (wording_strength), "
+        f"structured_drafts.json or section_drafts/ for [FU] draft text, or "
         f"evidence_ledger.jsonl; checkpoint files are NOT read by "
         f"factuality_check. "
         f"Delete factuality_report.json before re-running validate."
@@ -217,6 +218,22 @@ def _claim_prefers_code_artifact(claim: dict) -> bool:
     )
 
 
+#: The least source material a profile that needs primary sources is written from.
+MIN_DISTINCT_EVIDENCE = 5
+
+
+def _distinct_evidence(evidence_ledger: list[dict]) -> int:
+    return len({
+        (entry.get("content") or "").strip() or f"id:{entry.get('evidence_id')}"
+        for entry in evidence_ledger
+    })
+
+
+def count_distinct_evidence(ledger_path: str) -> int:
+    """How many distinct pieces of source material a ledger file holds."""
+    return _distinct_evidence(_load_jsonl(ledger_path))
+
+
 def _source_diversity_reasons(state: ReportState) -> list[str]:
     """For academic_paper: require graph + code + research evidence diversity.
 
@@ -250,14 +267,11 @@ def _source_diversity_reasons(state: ReportState) -> list[str]:
     # with every other contentless entry: whether a malformed ledger should
     # fail this particular check is a separate question from duplication,
     # and no observed run has produced one.
-    distinct_sources = {
-        (entry.get("content") or "").strip() or f"id:{entry.get('evidence_id')}"
-        for entry in evidence_ledger
-    }
-    if len(distinct_sources) < 5:
+    distinct = _distinct_evidence(evidence_ledger)
+    if distinct < MIN_DISTINCT_EVIDENCE:
         reasons.append(
-            f"{family} requires at least 5 evidence entries with distinct "
-            f"content but found {len(distinct_sources)}"
+            f"{family} requires at least {MIN_DISTINCT_EVIDENCE} evidence entries with distinct "
+            f"content but found {distinct}"
         )
 
     # Collect source_role distribution

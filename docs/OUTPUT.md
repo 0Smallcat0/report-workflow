@@ -107,7 +107,9 @@ The factuality gate is layered: **FA** confirms claim/evidence/sentence linkage
 and rejects fabricated citations; **FB** requires quantitative evidence for
 statistical claims; **FE** (deep-audit) compares claim content against evidence
 content and catches invented numbers and quoted phrases that are not in the
-source; **FD** checks wording strength against evidence grade. See
+source; **FU** does the same for the printed text, including the abstract,
+headings, captions and uncited sentences; **FD** checks wording strength
+against evidence grade. See
 [`src/report_workflow/nodes/factuality_check.py`](../src/report_workflow/nodes/factuality_check.py).
 
 The authoritative gate list lives in [AGENTS.md](../AGENTS.md).

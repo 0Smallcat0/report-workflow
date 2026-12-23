@@ -73,6 +73,13 @@ The gate stack, in pipeline order
   bigrams). A non-CJK claim citing CJK-heavy evidence falls back to the
   English term check instead of passing unexamined, so cross-language
   citations must share vocabulary (bilingual evidence rows qualify) or block.
+- **FU — the prose itself.** The checkers above read the claim list. FU reads
+  the text that will be printed: every sentence, heading, table row, table
+  caption, and figure title, caption and note. A figure has to be stated by the
+  evidence cited there, or by a source, the request or the front matter that
+  shares the sentence's words. An author-year citation typed in the text has to
+  name a source. A quotation has to be word for word. It is as lexical as the
+  rest: a figure the cited evidence states about something else passes.
 - **FD — provenance-weighted wording.** Sentence wording strength
   (`measured` / `hedged` / `weak`) must be permitted by the weakest evidence
   grade backing it: high-grade evidence permits measured assertions;

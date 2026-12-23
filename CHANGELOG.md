@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased
+## 4.43.0 - 2026-12-23
 
+- FU, a new checker, reads the prose. With 4.42.0 an outside tester planted six faults and five reached the .docx, because the checkers read the claim list and not the text: a cited sentence with another figure, an uncited figure, an invented "(Smith, 2019)", an abstract that disagreed with the source, wrong figures in a table caption. All six now stop the run. FU reads sentences, headings, table rows, table captions and figure titles, captions and notes, and names the sentence, the figure and the evidence that states it when there is one. **A draft that passed before may now be stopped**: a figure only you know has to be in a source file, the request or the front matter.
+- What FU does not catch: a wrong figure that your sources state about something close to it, and counts up to ten written as words. The README says so.
+- "Write a short report" gives the `custom` profile instead of an academic paper with keywords and an abstract.
+- Setup questions are in English unless the request is in Chinese.
+- `start_report` says at once how many keywords the profile needs, and warns when the sources hold too little evidence for it, instead of failing at the end.
+- A table with two time measurements (`time_10_periods_s`, `period_s`) is no longer turned into a time series; columns that name periods (2023, Jan, Q1 2025, Week 1) still are.
+- Derived evidence writes "row 0.30, table g_table" instead of "0.30 in g_table", which was read as inches.
+- DOCX: `T = 2*pi*sqrt(L/g)` keeps its asterisks.
 - DOCX: with `--cjk-font 標楷體` (or another font that has one weight), bold Chinese is set in Microsoft JhengHei, which has a drawn bold. Word outlined the 標楷體 glyphs instead and small bold text smeared together. `--cjk-bold-font` picks another face; naming the body font keeps one font throughout.
 - A web page checks the references of a `.docx` with nothing installed: https://0smallcat0.github.io/report-workflow/check/. It runs the package's own `reference_list` and `reference_match` in the browser; the file is not uploaded. On the 104-reference set it gives the command's verdict on 99; the other 5 are correct references the command verified by opening the web page they link, which a browser may not do, so they are left to the reader.
 - check-references: a numbered Chinese heading (六、參考文獻, 第五章 參考文獻) is recognised, a bibliography made by Word, Zotero or EndNote (a content control) is read, a DOI behind a link is used, entries wrapped by a PDF are joined, and a draft with no reference heading no longer has its paragraphs looked up as references.

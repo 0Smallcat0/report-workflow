@@ -2,8 +2,8 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "report-workflow",
   "displayName": "Report Workflow",
-  "version": "4.42.0",
-  "description": "Turn your sources and one sentence into a DOCX you can hand in, where every claim must trace to those sources.",
+  "version": "4.43.0",
+  "description": "Turn your sources and one sentence into a DOCX you can hand in, with its figures, quotations and citations checked against those sources.",
   "author": {
     "name": "0Smallcat0",
     "url": "https://github.com/0Smallcat0"

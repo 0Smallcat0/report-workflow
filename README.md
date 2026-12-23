@@ -11,7 +11,7 @@ mcp-name: io.github.0Smallcat0/report-workflow
 
 [![CI](https://github.com/0Smallcat0/report-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/0Smallcat0/report-workflow/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
-![Tests](https://img.shields.io/badge/tests-1632%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-1662%20passing-brightgreen)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **繁體中文說明 → [README.zh-TW.md](README.zh-TW.md)**
@@ -19,9 +19,10 @@ mcp-name: io.github.0Smallcat0/report-workflow
 **Give your AI the files you already have and one sentence about what you need.
 Get back a Word document you can hand in.**
 
-If the AI writes a number that is not in your files, that number does not reach
-the document. Same for a quote it reworded, or a paper it cited that does not
-exist. It gets stopped, and you are told which sentence and why.
+If the AI writes a figure your files do not state, no document is made until it
+is corrected. Same for a quotation that is not word for word in them, or a paper
+cited in the text that none of your sources names. You are told which sentence
+and why. The abstract, headings, captions and charts are checked too.
 
 **You bring**: a spreadsheet of measurements, a Word handout, a page of notes —
 whatever you already have. Plus one sentence, like "write a lab report on this".
@@ -234,6 +235,11 @@ are still printed on the page
 in the text really appear in your files. It cannot tell whether the AI
 understood your data. If the AI writes a smooth sentence that gets your result
 backwards, that sentence goes through.
+
+**A wrong figure can also get through** when your files state that same figure
+about something close to it: another column, another row, a neighbouring year.
+Counts up to ten written as words ("three reasons") are not checked. A figure
+only you know has to be in your files or in your request, or it is stopped.
 
 We measured that limit instead of talking around it: 46 hand-checked attempts to
 sneak something false past it and 27 true claims it must let through, plus

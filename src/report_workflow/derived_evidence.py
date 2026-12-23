@@ -1713,7 +1713,8 @@ def _formula_input(
             "datasets_used": list(entry.get("datasets_used") or [entry["dataset"]]),
             "record": {"table": entry["evidence_id"], "row": label, "column": column, "value": value},
             "zh": f"{entry['request_id']} 表中 {label} 列的 {column}",
-            "en": f"{column} of row {label} in {entry['request_id']}",
+            # Not "row 0.30 in g_table": a unit reader takes that for 0.30 inches.
+            "en": f"{column} of row {label}, table {entry['request_id']}",
         }
 
     column = str(spec.get("column") or "").strip()

@@ -1,6 +1,6 @@
 {
   "name": "report-workflow",
-  "description": "The report-workflow plugin: sources and one sentence in, a DOCX you can hand in out, with every claim traced to those sources.",
+  "description": "The report-workflow plugin: sources and one sentence in, a DOCX you can hand in out, with its figures, quotations and citations checked against those sources.",
   "owner": {
     "name": "0Smallcat0",
     "url": "https://github.com/0Smallcat0"
@@ -9,7 +9,7 @@
     {
       "name": "report-workflow",
       "source": "./",
-      "description": "Turn your sources and one sentence into a DOCX you can hand in, where every claim must trace to those sources.",
+      "description": "Turn your sources and one sentence into a DOCX you can hand in, with its figures, quotations and citations checked against those sources.",
       "category": "documentation",
       "tags": [
         "docx",

@@ -205,6 +205,11 @@ def infer_report_profile(user_prompt: str) -> str:
         return "business_report"
     if "hybrid" in text or "custom" in text or "自訂" in text:
         return "custom"
+    # "A short report on the library survey for the student council" fell to the
+    # default below and asked a student for keywords, a correspondence address
+    # and a 180-word abstract.
+    if "short report" in text or "brief report" in text or "簡短報告" in text or "短報告" in text:
+        return "custom"
     # Every profile already declares the words people use for it, and until now
     # nothing read them: the cascade above was hand-written, so a prompt saying
     # 回測報告 fell past all of it and became an academic paper — abstract,

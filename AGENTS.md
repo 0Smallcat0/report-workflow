@@ -145,8 +145,8 @@ session:
   adversarial corpus mark the measured edge of lexical checking; they are the
   credibility, not a backlog.
 - No OCR. A PDF page with no text layer (a scanned slide, a table pasted as a
-  picture) yields no evidence; its facts are written uncited or the user
-  supplies the text as a source of its own (37-23, review 2026-12-05).
+  picture) yields no evidence; its facts are written uncited, and its figures
+  need the text supplied as a source of its own, since FU blocks an uncited one (37-23, review 2026-12-05).
 - FE does not derive a bound, a range or an approximation from raw values: 「相差不到
   10⁻⁷」, 「桿長 20–160」 and 「幾十年」 are not checked against the figures they
   summarize. A derived figure is made citable with `register_derived_evidence`
@@ -369,6 +369,12 @@ report-workflow invalidate-cache --job-id <id> --sources --drafts
   arithmetic one dimension over, under the same two-part rule — ordered pairs
   and both ends must disagree — and additionally requires the claim to name
   both columns, because two columns is a larger coincidence space than one.
+- A figure, an author-year citation or a quotation in the prose is one the
+  sources hold, whether or not a claim covers it. FU reads the draft text, table
+  captions and figure text; before it, five of six faults planted by an outside
+  tester were delivered (4.42.0, 2026-12-23) because every other checker reads
+  the claim matrix. It stays lexical: a wrong figure that the cited evidence
+  states about something else passes, and small counts in words are not read.
 - A cross tabulation the pipeline built is placed or waived by name with a
   reason. Leaving it unmentioned is the loss-by-omission this gate exists for:
   three runs of one task placed four of seven, then three, then two, and the

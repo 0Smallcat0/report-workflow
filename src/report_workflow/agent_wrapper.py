@@ -35,7 +35,9 @@ from report_workflow.automation_harness import (
 )
 from report_workflow.engineering_audit import run_engineering_audit as run_engineering_lab_audit
 from report_workflow.config import load_config
+from report_workflow.nodes.qa_gate import MIN_DISTINCT_EVIDENCE, count_distinct_evidence
 from report_workflow.policies import get_policy
+from report_workflow.language import CJK_RE
 from report_workflow.preflight import discover_features, check_preflight
 from report_workflow.preflight_decisions import (
     evaluate_preflight_start,
@@ -367,6 +369,7 @@ def start_report_task(
         discovery = discover_features(
             enable_research=cfg.enable_research,
             enable_notebook_sync=cfg.enable_notebook_sync,
+            language="zh" if CJK_RE.search(prompt or "") else "en",
         )
         readiness = evaluate_preflight_start(
             preflight=preflight,
@@ -456,7 +459,10 @@ def start_report_task(
                 "affiliation_block": affiliation_block, "correspondence": correspondence,
                 "keywords": keywords,
             }
-            missing_front_matter = [field for field, value in given.items() if not str(value or "").strip()]
+            missing_front_matter = [
+                "keywords (4-6 of them)" if field == "keywords" else field
+                for field, value in given.items() if not str(value or "").strip()
+            ]
         if missing_front_matter:
             # METADATA_GATE refuses to render without these, and only
             # start_report sets them: found at publish, the cure was a new run.
@@ -466,6 +472,20 @@ def start_report_task(
                 "outline.json as \"front_matter\": {...} (or start again with them as "
                 "start_report arguments)."
             )
+        # A six-line facts.txt is one ledger entry, and QA_GATE refuses an
+        # academic paper built on fewer than five: found at publish, after
+        # everything was written, with no authoring that could cure it.
+        thin_sources = ""
+        if get_policy(state.spec.get("report_profile", "")).claim.primary_source_required:
+            distinct = count_distinct_evidence(state.sources.get("evidence_ledger_path", ""))
+            if distinct < MIN_DISTINCT_EVIDENCE:
+                thin_sources = (
+                    f"{state.spec.get('report_profile')} needs at least {MIN_DISTINCT_EVIDENCE} evidence "
+                    f"entries and these sources give {distinct}, so this run cannot publish however it is "
+                    'written. Start again with report_profile="custom", or with more sources '
+                    "(in a text file, a blank line between two facts makes them two entries)."
+                )
+                warnings.append(thin_sources)
         controlled_action = None
         if state.status == "awaiting_agent_artifacts":
             _controlled_state, controlled_run_dir, _manifest = load_or_create_manifest(
@@ -516,6 +536,8 @@ def start_report_task(
                     'Ask the user for them and add "front_matter" to outline.json.',
                     "",
                 ])
+            if thin_sources:
+                msg_lines.extend([thin_sources, ""])
             if untitled:
                 msg_lines.extend([
                     "No title was given: the document will have none. Start again "

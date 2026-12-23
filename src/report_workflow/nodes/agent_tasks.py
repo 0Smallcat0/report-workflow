@@ -539,7 +539,8 @@ def _claim_role_rule(report_profile: str) -> str:
             "`primary`, `supporting`, or `background`.\n"
             "  - `primary`: core contribution claims, each directly supporting the thesis. "
             "At least 1, at most 3.\n"
-            "  - `supporting`: evidence that backs a primary claim.\n"
+            "  - `supporting`: evidence that backs a primary claim. At most 5 for each "
+            "primary claim.\n"
             "  - `background`: context or prior work not central to the contribution."
         )
     return (
@@ -1600,6 +1601,10 @@ Do not edit `merged_draft.md` directly. For `new_draft`, fix section files under
 - Do not invent claims not present in `claim_matrix.json`.
 - Do not write placeholder text such as "This section is under development".
 - Use `wording_strength="hedged"` unless the linked evidence is high-grade.
+- **Every figure in the text is checked, cited or not**: abstract, headings,
+  table captions, figure titles. One that no source states blocks the run, and so
+  does an author-year citation no source names or a quotation that is not word
+  for word. Compute with `register_derived_evidence`; do not estimate.
 - **Put the figure in the sentence, not only in the table.** A table a reader
   scrolls past carries nothing; the number that decides the paragraph belongs in
   the paragraph. Placing a table and then writing "as shown above" spends the

@@ -3155,6 +3155,25 @@ def _revision_plan_links(state: ReportState) -> list[dict]:
     return links
 
 
+def _user_supplied_text(state: ReportState, run_dir: Path) -> dict[str, str]:
+    """What the user gave outside the source files: the request, the cover fields, the base document."""
+
+    def strings(value: object) -> list[str]:
+        if isinstance(value, dict):
+            return [text for item in value.values() for text in strings(item)]
+        if isinstance(value, list):
+            return [text for item in value for text in strings(item)]
+        return [str(value)] if isinstance(value, (str, int, float)) and not isinstance(value, bool) else []
+
+    front = _load_json(run_dir / "front_matter.json")
+    base = _load_json(run_dir / "base_document_sections.json")
+    return {
+        "the request": str(state.spec.get("user_prompt") or ""),
+        "front_matter.json": "\n".join(strings(front)),
+        "the base document": "\n".join(strings(base)),
+    }
+
+
 def run_factuality_check(state: ReportState) -> ReportState:
     """T13: FACTUALITY_CHECK - verify claims vs evidence."""
     run_dir = WORKFLOW_RUNS_DIR / state.job_id
@@ -3201,6 +3220,7 @@ def run_factuality_check(state: ReportState) -> ReportState:
     # is a number going missing between the claim matrix and the page, which
     # no other gate looks at and which has already shipped once.
     merged_text = ""
+    prose_counts: dict = {}
     merged_path = state.drafts.get("merged_draft_md") or str(run_dir / "merged_draft.md")
     if merged_path and Path(merged_path).exists():
         merged_text = Path(merged_path).read_text(encoding="utf-8")
@@ -3230,6 +3250,22 @@ def run_factuality_check(state: ReportState) -> ReportState:
             all_results.extend(ft2_results)
             checkers_run.append("FT2")
 
+    # FU: every other gate starts from the claim list, so a figure or a
+    # "(Smith, 2019)" that only the prose states reached the .docx unread.
+    if merged_text:
+        # Imported here: draft_check, whose figure reader this uses, imports this module.
+        from .prose_check import prose_results
+
+        fu_results, prose_counts = prose_results(
+            merged_text,
+            evidence_ledger,
+            [] if revision_sidecar_mode else claim_matrix.get("claims", []),
+            _load_json(run_dir / "section_drafts" / "figure_plan.json"),
+            _user_supplied_text(state, run_dir),
+        )
+        all_results.extend(fu_results)
+        checkers_run.append("FU")
+
     # FL: a band the prose names must be a band the cited table has. Reads the
     # claim matrix rather than the merged draft, so unlike FS and FT it runs
     # whether or not a draft exists yet — the mislabel is in the claim before
@@ -3254,6 +3290,7 @@ def run_factuality_check(state: ReportState) -> ReportState:
     factuality_report = {
         "claims": all_results,
         "advisory": advisory_results,
+        "prose_check": prose_counts,
         "blocked_count": blocked_count,
         "verified_count": verified_count,
         # Which gates actually ran, and what a "verified" line means. Reporting
@@ -3276,6 +3313,10 @@ def run_factuality_check(state: ReportState) -> ReportState:
                 "neighbouring spelling of one"
             ),
             "FD": "wording strength is allowed by the weakest cited evidence grade",
+            "FU": (
+                "every figure and author-year citation in the prose, headings, "
+                "captions and tables is in the sources or the request"
+            ),
         },
         "verified_means": (
             "Every checker listed in checkers_run examined this claim and found "
