@@ -11,7 +11,7 @@ mcp-name: io.github.0Smallcat0/report-workflow
 
 [![CI](https://github.com/0Smallcat0/report-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/0Smallcat0/report-workflow/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
-![Tests](https://img.shields.io/badge/tests-1662%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-1663%20passing-brightgreen)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **繁體中文說明 → [README.zh-TW.md](README.zh-TW.md)**
@@ -238,7 +238,8 @@ backwards, that sentence goes through.
 
 **A wrong figure can also get through** when your files state that same figure
 about something close to it: another column, another row, a neighbouring year.
-Counts up to ten written as words ("three reasons") are not checked. A figure
+Counts up to ten written as words ("three reasons") and rounded shares in words
+("about a third") are not checked. A figure
 only you know has to be in your files or in your request, or it is stopped.
 
 We measured that limit instead of talking around it: 46 hand-checked attempts to

@@ -105,6 +105,14 @@ _CONVENTION_RE = re.compile(
     re.IGNORECASE,
 )
 
+#: 「兩成上下」, 「約三成」, 「三分之一左右」: a round share in words that says it is one.
+_ROUND_SHARE = r"(?:[一二兩两三四五六七八九]成半?|[二三四五六七八九十]分之[一二兩两三四五六七八九])"
+_APPROXIMATE_SHARE_RE = re.compile(
+    rf"(?:大約|大概|約莫|约|約|將近|将近|接近|近){_ROUND_SHARE}|{_ROUND_SHARE}(?:上下|左右|出頭|多)"
+)
+#: 這也表示「哪一段真的走量」這個問題: the marks name an idea, they quote nobody.
+_NAMED_IDEA_RE = re.compile(r"\s*(?:這|这|那|的(?:問題|问题|說法|说法|概念|意思|疑問)|一詞|一词)")
+
 _NUMBER_WORDS = {
     "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
     "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40,
@@ -258,6 +266,7 @@ def _figures(text: str) -> tuple[str, list[tuple[str, str, int, int]]]:
     text = _MATH_RE.sub(_formula_values, text)
     text = _URL_RE.sub(" ", _CODE_SPAN_RE.sub(" ", text))
     text = _strip_author_years(text)
+    text = _APPROXIMATE_SHARE_RE.sub("某", text)
     text = _SMALL_ENGLISH_NUMERAL_RE.sub("some", _SMALL_CJK_NUMERAL_RE.sub("某", text))
     text = _STRUCTURE_COUNT_RE.sub(" ", _spell_out(_spell_out_sentence_numbers(text)))
     text = _INLINE_LIST_NUMBER_RE.sub(" ", _CONVENTION_RE.sub(" ", _ISO_STANDARD_RE.sub(" ", text)))
@@ -462,7 +471,9 @@ def check_prose(passages: list[Passage], evidence: Evidence) -> tuple[list[dict]
                     f"{' and '.join(surnames)} with {year} (cite with [CITE:<evidence_id>] and the "
                     "tool writes the reference)"
                 )
-        for phrase, _start, _end in _quotations(passage.text):
+        for phrase, start, end in _quotations(passage.text):
+            if passage.text[start:start + 1] == "「" and _NAMED_IDEA_RE.match(passage.text, end):
+                continue
             counts["quotations_checked"] += 1
             segments = _quote_segments(phrase)
             if segments and find_quote(phrase, segments, evidence.quotable) is None:

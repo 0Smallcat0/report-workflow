@@ -5,6 +5,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from report_workflow.agent_wrapper import start_report_task
 from report_workflow.derived_evidence import _formula_input
@@ -50,16 +51,19 @@ class FirstUserTests(unittest.TestCase):
                 "The council meets in May.\n",
                 encoding="utf-8",
             )
-            result = start_report_task(
-                "write an academic paper on the library survey",
-                [{"path": str(facts), "role": "source_data"}],
-                output_dir=str(Path(folder) / "out"),
-                report_profile="academic_paper",
-                title="Library survey",
-                preflight_confirmed=True,
-                preflight_decisions=DECISIONS,
-                allow_degraded_render=True,
-            )
+            # The renderers are not on every machine that runs this; what is asked is.
+            finder = patch("report_workflow.preflight._find_executable", return_value="/usr/bin/tool")
+            with finder:
+                result = start_report_task(
+                    "write an academic paper on the library survey",
+                    [{"path": str(facts), "role": "source_data"}],
+                    output_dir=str(Path(folder) / "out"),
+                    report_profile="academic_paper",
+                    title="Library survey",
+                    preflight_confirmed=True,
+                    preflight_decisions=DECISIONS,
+                    allow_degraded_render=True,
+                )
         self.assertIn("message", result, result)
         for text in (result["message"], " ".join(result["warnings"])):
             self.assertIn("keywords (4-6 of them)", text)

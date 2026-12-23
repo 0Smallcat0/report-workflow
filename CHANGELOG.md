@@ -3,7 +3,7 @@
 ## 4.43.0 - 2026-12-23
 
 - FU, a new checker, reads the prose. With 4.42.0 an outside tester planted six faults and five reached the .docx, because the checkers read the claim list and not the text: a cited sentence with another figure, an uncited figure, an invented "(Smith, 2019)", an abstract that disagreed with the source, wrong figures in a table caption. All six now stop the run. FU reads sentences, headings, table rows, table captions and figure titles, captions and notes, and names the sentence, the figure and the evidence that states it when there is one. **A draft that passed before may now be stopped**: a figure only you know has to be in a source file, the request or the front matter.
-- What FU does not catch: a wrong figure that your sources state about something close to it, and counts up to ten written as words. The README says so.
+- What FU does not catch: a wrong figure that your sources state about something close to it, counts up to ten written as words, and rounded shares in words (「兩成上下」). The README says so.
 - "Write a short report" gives the `custom` profile instead of an academic paper with keywords and an abstract.
 - Setup questions are in English unless the request is in Chinese.
 - `start_report` says at once how many keywords the profile needs, and warns when the sources hold too little evidence for it, instead of failing at the end.

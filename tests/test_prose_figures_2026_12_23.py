@@ -142,6 +142,12 @@ class HonestProseTests(unittest.TestCase):
         self.passes("A Python 3.12 script and a 5-point scale were used, as ISO 9001 asks.")
         self.passes("第3組負責量測。")
 
+    def test_two_honest_sentences_of_the_drone_market_report(self):
+        self.passes("以全部掛牌為分母時，前三名只佔兩成上下。")
+        self.passes("這也表示「哪一段真的走量」這個問題，這份資料回答不了。")
+        self.assertEqual(len(check("前三名佔兩成五。")), 1)
+        self.assertEqual(len(check("評論寫道「延長開館沒有任何用處」。")), 1)
+
     def test_the_counted_noun_may_differ_but_not_the_unit(self):
         self.passes("The 180 respondents gave their study time [CITE:E_study].")
         self.assertEqual(len(check("They studied 180 hours [CITE:E_study].")), 1)

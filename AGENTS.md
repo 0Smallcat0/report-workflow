@@ -374,7 +374,8 @@ report-workflow invalidate-cache --job-id <id> --sources --drafts
   captions and figure text; before it, five of six faults planted by an outside
   tester were delivered (4.42.0, 2026-12-23) because every other checker reads
   the claim matrix. It stays lexical: a wrong figure that the cited evidence
-  states about something else passes, and small counts in words are not read.
+  states about something else passes, and small counts or rounded
+  shares in words are not read.
 - A cross tabulation the pipeline built is placed or waived by name with a
   reason. Leaving it unmentioned is the loss-by-omission this gate exists for:
   three runs of one task placed four of seven, then three, then two, and the
